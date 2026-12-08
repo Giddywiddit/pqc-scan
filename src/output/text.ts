@@ -1,3 +1,4 @@
+import { isLive } from '../core/finding.ts';
 import type { Finding, Status } from '../core/types.ts';
 
 /** Each status as a word at the start of its row, and its colour when the output is a terminal. */
@@ -40,7 +41,7 @@ export function printTable(findings: Finding[], known = 0, excluded?: Record<str
     const { word, colour } = LABELS[item.status];
     const what = item.package ? `${item.package.name}${item.algorithm ? ` (${item.algorithm})` : ''}` : item.algorithm ?? 'unknown algorithm';
     const scopeTag = item.scope && item.scope !== 'source' && item.scope !== 'dependency' ? dim(` [${item.scope}]`) : '';
-    console.log(`${paint(word.padEnd(10), colour)}  ${(item.file.startsWith('tls://') ? item.file : `${item.file}:${item.line}`).padEnd(40)} ${what}${scopeTag}`);
+    console.log(`${paint(word.padEnd(10), colour)}  ${(isLive(item) ? item.file : `${item.file}:${item.line}`).padEnd(40)} ${what}${scopeTag}`);
     if (item.note) console.log(dim(`            ${item.note}`));
   }
   console.log(''.padEnd(76, '-'));

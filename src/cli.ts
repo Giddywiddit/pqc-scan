@@ -28,7 +28,7 @@ const showBanner = !json && !quiet;
 
 if (!target && tlsTargets.length === 0) {
   if (showBanner) console.log(MASCOT_BANNER);
-  console.error('Usage: pqc-scan [<path>] [--tls <host[:port]>]... [--json] [--quiet] [--sarif <file>] [--cbom <file>] [--baseline <file>] [--write-baseline <file>] [--cache <file>] [--max-file-size <MB>] [--exclude test,vendored,dependency]');
+  console.error('Usage: pqc-scan [<path>] [--tls <host[:port]|smtp://host|postgres://host|...>]... [--json] [--quiet] [--sarif <file>] [--cbom <file>] [--baseline <file>] [--write-baseline <file>] [--cache <file>] [--max-file-size <MB>] [--exclude test,vendored,dependency]');
   process.exit(2);
 }
 

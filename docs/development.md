@@ -12,7 +12,7 @@ npm run typecheck   # check the TypeScript code for type errors
 - `src/languages/<name>/`: one adapter per language. An adapter does one job: read one file and list its cryptography findings.
 - `rules/<name>/`: the rules for that language, one YAML file per library, and a `README.md` describing what is covered.
 - `src/languages/deps/`: reads lockfiles (`package-lock.json`, `go.mod`, `Cargo.lock` and others) and reports the cryptography libraries `rules/deps/` names. It is chosen by file name (`paths` in the adapter), not extension.
-- `src/live/tls.ts`: the `--tls` check of a running server. It reads the key-exchange groups from `rules/tls/`, like the config-file adapter in `src/languages/tls/`.
+- `src/live/tls.ts`: the `--tls` check of a running server; `src/live/starttls.ts` asks plain-text servers (SMTP, IMAP, POP3, FTP, PostgreSQL, LDAP, XMPP) to switch to TLS first. It reads the key-exchange groups from `rules/tls/`, like the config-file adapter in `src/languages/tls/`.
 - `src/output/`: the text and `--json` output. The JSON format is described by `schema/report-v1.schema.json`.
 
 ## Adding a library
@@ -45,6 +45,7 @@ The tests fail if a `rules/<name>/` folder has no adapter, an adapter has no rul
 - `test/scope.test.ts`: which code counts as test or vendored (paths, `.pqc-scan.json`, submodules, licences, imports, Rust test blocks), and `--exclude`.
 - `test/config.test.ts`: config formats without comments (JSON), choosing a reader by path, and following includes.
 - `test/deps.test.ts`: lockfile readers, direct and transitive dependencies, and libraries in the CBOM.
+- `test/starttls.test.ts`: `--tls` against local plain-text servers of each protocol that switch to TLS when asked.
 - `test/tls-probe.test.ts`: `--tls` against local TLS servers (certificates in `test/certs/`) with different key-exchange groups.
 - `test/integration.test.ts`: runs the command-line tool on whole folders, checking exit codes, output and errors.
 - `test/docs.test.ts`: every language and rule file is documented.

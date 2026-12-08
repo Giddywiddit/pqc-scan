@@ -48,7 +48,7 @@ Each finding is one of:
 | `--sarif <file>` | SARIF for GitHub code scanning. |
 | `--cbom <file>` | A CycloneDX 1.7 cryptography bill of materials. |
 | `--write-baseline <file>`, `--baseline <file>` | Accepts the current findings, so CI fails only on new ones. |
-| `--tls <host[:port]>` | Also checks a live server; repeat for more ([below](#live-servers-and-config-files)). SARIF leaves these out, since code scanning alerts must point at a file. |
+| `--tls <server>` | Also checks a live server, such as `example.com`, `example.com:8443` or `smtp://mail.example.com`; repeat for more ([below](#live-servers-and-config-files)). SARIF leaves these out, since code scanning alerts must point at a file. |
 | `--exclude test,vendored,dependency` | Leaves findings in test code, vendored code, dependencies or any mix out of every output and the exit status, and says how many it left out. |
 
 The exit status is 1 when anything is vulnerable, needs review or is unresolved. There is a [GitHub Action](docs/github-action.md).
@@ -95,6 +95,12 @@ npx pqc-scan . --tls example.com --tls internal.example:8443
 ```
 
 `--tls` connects to each server twice. The first handshake offers hybrid post-quantum key exchange (X25519MLKEM768) first, as current browsers do, and reports what the server chose. If it chose hybrid, a second handshake offers only classical groups, to see whether clients without hybrid support still get in. It also reports the certificate's key. Each finding names the server as `tls://host:port`. It needs a Node.js built with OpenSSL 3.5 or later.
+
+Servers that start in plain text and switch to TLS are checked the same way, after asking them to switch: `smtp://` (port 587 by default), `imap://` (143), `pop3://` (110), `ftp://` (21), `postgres://` (5432), `ldap://` (389) and `xmpp://` (5222). `smtps://`, `imaps://`, `pop3s://`, `ldaps://` and `ftps://` are TLS from the first byte. MySQL's switch to TLS is not supported.
+
+```sh
+npx pqc-scan --tls smtp://mail.example.com --tls postgres://db.internal:5432
+```
 
 ```
 RESISTANT   tls://example.com:443                    X25519MLKEM768

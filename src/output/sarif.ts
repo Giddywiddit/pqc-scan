@@ -1,3 +1,4 @@
+import { isLive } from '../core/finding.ts';
 import { readFileSync } from 'node:fs';
 import type { Finding, Status } from '../core/types.ts';
 
@@ -41,7 +42,7 @@ const ruleId = (status: Exclude<Status, 'observed-resistant'>) => `pqc-scan/${st
 
 /** The SARIF log for `findings`, with each finding's fingerprint (see baseline.ts) and, given a baseline, its state. */
 export function toSarif(findings: Finding[], prints: string[], baseline?: Set<string>): object {
-  const included = findings.map((item, index) => ({ item, print: prints[index] })).filter(({ item }) => item.status !== 'observed-resistant' && !item.file.startsWith('tls://'));
+  const included = findings.map((item, index) => ({ item, print: prints[index] })).filter(({ item }) => item.status !== 'observed-resistant' && !isLive(item));
   const statuses = Object.keys(RULES) as (keyof typeof RULES)[];
   return {
     $schema: 'https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json',

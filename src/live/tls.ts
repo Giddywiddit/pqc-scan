@@ -1,16 +1,28 @@
-import { isIP } from 'node:net';
+import { connect as connectTcp, isIP } from 'node:net';
 import tls from 'node:tls';
 import { finding } from '../core/finding.ts';
 import type { Finding, ModuleRules } from '../core/types.ts';
 import { groupTable } from '../languages/tls/adapter.ts';
+import { STARTTLS_PROTOCOLS, type StartTlsProtocol, startTls } from './starttls.ts';
 
 // A live check of one TLS server: what it negotiates when offered hybrid post-quantum key exchange, whether it still
 // accepts clients that offer only classical key exchange, and its certificate key. Source and config scans say what
 // the code asks for; this says what the running server does, as seen by this client.
 
-export interface Endpoint { host: string; port: number }
+/** A server to check: TLS from the first byte, or `starttls` first, which asks a plain-text server to switch to TLS. */
+export interface Endpoint { host: string; port: number; starttls?: StartTlsProtocol }
 
-/** `host`, `host:port`, `[::1]:8443` or `https://host/path`. The port defaults to 443. */
+// URL schemes and their default ports. A scheme ending in s (smtps, imaps) is TLS from the first byte; the others
+// switch to TLS with STARTTLS or the protocol's equivalent.
+const IMPLICIT_PORTS: Record<string, number> = { tls: 443, https: 443, smtps: 465, imaps: 993, pop3s: 995, ftps: 990, ldaps: 636 };
+const STARTTLS_PORTS: Record<StartTlsProtocol, number> = { smtp: 587, imap: 143, pop3: 110, ftp: 21, postgres: 5432, ldap: 389, xmpp: 5222 };
+const ALIASES: Record<string, StartTlsProtocol> = { postgresql: 'postgres', submission: 'smtp' };
+
+/**
+ * `host`, `host:port`, `[::1]:8443`, `https://host/path`, or a URL whose scheme names a protocol that starts in plain
+ * text and switches to TLS: `smtp://mail.example.com` (port 587), `imap://`, `pop3://`, `ftp://`, `postgres://`,
+ * `ldap://` and `xmpp://`. Without a scheme the port defaults to 443.
+ */
 export function parseEndpoint(input: string): Endpoint {
   let url: URL;
   try {
@@ -19,11 +31,17 @@ export function parseEndpoint(input: string): Endpoint {
     throw new Error(`--tls ${input}: not a host name, host:port or URL.`);
   }
   if (!url.hostname) throw new Error(`--tls ${input}: no host name.`);
-  return { host: url.hostname.replace(/^\[|\]$/g, ''), port: url.port ? Number(url.port) : 443 };
+  const scheme = url.protocol.slice(0, -1).toLowerCase();
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  const port = url.port ? Number(url.port) : undefined;
+  const starttls = ALIASES[scheme] ?? (STARTTLS_PROTOCOLS as readonly string[]).find((name) => name === scheme) as StartTlsProtocol | undefined;
+  if (starttls) return { host, port: port ?? STARTTLS_PORTS[starttls], starttls };
+  if (scheme === 'mysql') throw new Error(`--tls ${input}: MySQL's switch to TLS is not supported. Check the server's TLS settings by hand.`);
+  return { host, port: port ?? IMPLICIT_PORTS[scheme] ?? 443 };
 }
 
-/** How an endpoint is named in findings, as the `file`. */
-export const endpointName = ({ host, port }: Endpoint) => `tls://${host.includes(':') ? `[${host}]` : host}:${port}`;
+/** How an endpoint is named in findings, as the `file`: `tls://host:port`, or `smtp://host:port` for STARTTLS. */
+export const endpointName = ({ host, port, starttls }: Endpoint) => `${starttls ?? 'tls'}://${host.includes(':') ? `[${host}]` : host}:${port}`;
 
 // Groups offered: hybrid first, as browsers do, then the common classical ones so any TLS 1.3 server can answer.
 const POST_QUANTUM = ['X25519MLKEM768', 'SecP256r1MLKEM768', 'SecP384r1MLKEM1024'];
@@ -42,17 +60,40 @@ export function canOfferHybrid(): boolean {
 
 interface Handshake { group: string; protocol: string; key?: import('node:crypto').KeyObject }
 
-function handshake(endpoint: Endpoint, groups: string, timeoutMs: number): Promise<Handshake> {
+/** A plain connection that has been switched to TLS-ready with STARTTLS (or the protocol's equivalent). */
+function plainThenStartTls(endpoint: Endpoint, timeoutMs: number): Promise<import('node:net').Socket> {
+  return new Promise((resolve, reject) => {
+    const plain = connectTcp({ host: endpoint.host, port: endpoint.port });
+    plain.setTimeout(timeoutMs, () => plain.destroy(new Error(`no answer within ${timeoutMs / 1000} s`)));
+    plain.once('error', reject);
+    plain.once('connect', () => {
+      startTls(endpoint.starttls!, plain, endpoint.host).then(() => {
+        plain.off('error', reject);
+        plain.setTimeout(0);
+        resolve(plain);
+      }, (error: unknown) => {
+        plain.destroy();
+        reject(error);
+      });
+    });
+  });
+}
+
+async function handshake(endpoint: Endpoint, groups: string, timeoutMs: number): Promise<Handshake> {
+  const plain = endpoint.starttls ? await plainThenStartTls(endpoint, timeoutMs) : undefined;
   return new Promise((resolve, reject) => {
     // The certificate is read, not trusted: an inventory must also cover internal servers with private CAs.
-    const socket = tls.connect({ host: endpoint.host, port: endpoint.port, servername: isIP(endpoint.host) ? undefined : endpoint.host, ecdhCurve: groups, rejectUnauthorized: false, minVersion: 'TLSv1.2' });
+    const socket = tls.connect({ ...(plain ? { socket: plain } : { host: endpoint.host, port: endpoint.port }), servername: isIP(endpoint.host) ? undefined : endpoint.host, ecdhCurve: groups, rejectUnauthorized: false, minVersion: 'TLSv1.2' });
     socket.setTimeout(timeoutMs, () => socket.destroy(new Error(`no answer within ${timeoutMs / 1000} s`)));
     socket.once('secureConnect', () => {
       const info = socket.getEphemeralKeyInfo() as { name?: string };
       resolve({ group: info.name ?? '', protocol: socket.getProtocol() ?? '', key: socket.getPeerX509Certificate()?.publicKey });
       socket.end();
     });
-    socket.on('error', reject);
+    socket.on('error', (error) => {
+      plain?.destroy();
+      reject(error);
+    });
   });
 }
 
@@ -84,7 +125,8 @@ export async function probeTls(endpoint: Endpoint, rules: ModuleRules[], timeout
   try {
     offered = await handshake(endpoint, HYBRID_OFFER, timeoutMs);
   } catch (error) {
-    return [finding(name, 1, 'tls-handshake-failed', 'key-exchange', null, 'unresolved', `Could not complete a TLS handshake (${reason(error)}). Check the host and port, and that it speaks TLS 1.2 or later.`)];
+    const how = endpoint.starttls ? `, after asking it to switch to TLS over ${endpoint.starttls.toUpperCase()}` : '';
+    return [finding(name, 1, 'tls-handshake-failed', 'key-exchange', null, 'unresolved', `Could not complete a TLS handshake${how} (${reason(error)}). Check the host and port, and that it speaks TLS 1.2 or later.`)];
   }
   // Node.js before 24 names classical groups but returns nothing for post-quantum ones. An unnamed TLS 1.3 group is
   // therefore post-quantum; find which by offering them one at a time.
