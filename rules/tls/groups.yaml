@@ -1,5 +1,5 @@
 # TLS key-exchange groups, as server configuration files and live handshakes name them. Names match without regard
-# to case; each group lists the spellings OpenSSL, nginx, Apache and HAProxy accept.
+# to case; each group lists the spellings OpenSSL, nginx, Apache, HAProxy, Java, Go (Traefik) and Caddy accept.
 module: [tls]
 rules:
   - id: tls-x25519mlkem768
@@ -64,21 +64,21 @@ rules:
     note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer X25519MLKEM768."
   - id: tls-p256
     functions: []
-    names: [P-256, prime256v1, secp256r1]
+    names: [P-256, prime256v1, secp256r1, CurveP256]
     category: key-exchange
     algorithm: ECDH-P-256
     status: vulnerable
     note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer SecP256r1MLKEM768 or X25519MLKEM768."
   - id: tls-p384
     functions: []
-    names: [P-384, secp384r1]
+    names: [P-384, secp384r1, CurveP384]
     category: key-exchange
     algorithm: ECDH-P-384
     status: vulnerable
     note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer SecP384r1MLKEM1024 or X25519MLKEM768."
   - id: tls-p521
     functions: []
-    names: [P-521, secp521r1]
+    names: [P-521, secp521r1, CurveP521]
     category: key-exchange
     algorithm: ECDH-P-521
     status: vulnerable

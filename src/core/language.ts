@@ -22,6 +22,11 @@ export interface LanguageAdapter {
    * the path relative to the scanned folder with `/` separators. A match here wins over another adapter's extension.
    */
   paths?: RegExp;
+  /**
+   * Optional: the other files a config file includes (nginx `include`, Apache `Include`), as written. The core adds
+   * those found inside the scanned folder that the folder walk did not pick up, read by the same adapter.
+   */
+  includes?(text: string, file: string): string[];
   /** Optional one-time async setup, such as loading a parser grammar. The core calls it before any scan. */
   load?(): Promise<void>;
   /** Report every crypto use in one file. `file` is the name to put in findings. */

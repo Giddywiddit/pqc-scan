@@ -1,0 +1,11 @@
+example.com {
+	tls {
+		curves x25519mlkem768 x25519 # expect: X25519MLKEM768 observed-resistant, X25519 needs-review
+	}
+	reverse_proxy localhost:8080
+}
+old.example.com {
+	tls {
+		curves secp256r1 # expect: ECDH-P-256 vulnerable
+	}
+}

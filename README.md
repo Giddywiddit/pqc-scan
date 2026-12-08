@@ -103,7 +103,7 @@ REVIEW      tls://example.com:443                    X25519
 VULNERABLE  tls://example.com:443                    ECDSA-P-256
 ```
 
-Server configuration files are read like source: the key-exchange groups set in nginx, Apache, HAProxy and OpenSSL config ([details](rules/tls/README.md)).
+Configuration is read like source: the TLS key-exchange groups set for nginx, Apache, HAProxy, OpenSSL, Kubernetes ingress-nginx, Envoy, Traefik, Caddy and Java ([details](rules/tls/README.md)), following nginx and Apache includes, and the SSH key exchange in `sshd_config` and `ssh_config` ([details](rules/ssh/README.md)).
 
 What this still does not see: what other clients negotiate (a handshake describes only this client's connection), TLS terminated somewhere `--tls` cannot reach, and settings outside the files read. To count what real clients negotiate, measure at the TLS terminator.
 
@@ -117,5 +117,6 @@ What this still does not see: what other clients negotiate (a handshake describe
 | [Rust](rules/rust/README.md) | RustCrypto, ring, aws-lc-rs, openssl, rustls, jsonwebtoken |
 | [Go](rules/go/README.md) | Standard library, golang.org/x/crypto, CIRCL, golang-jwt |
 | [Python](rules/python/README.md) | cryptography, PyJWT, PyCryptodome, ecdsa, hashlib, Paramiko, PyNaCl |
-| [TLS configuration](rules/tls/README.md) | Key-exchange groups set in nginx, Apache, HAProxy and OpenSSL config files |
+| [TLS configuration](rules/tls/README.md) | Key-exchange groups set for nginx, Apache, HAProxy, OpenSSL, ingress-nginx, Envoy, Traefik, Caddy and Java |
+| [SSH configuration](rules/ssh/README.md) | `KexAlgorithms` in OpenSSH's `sshd_config` and `ssh_config` |
 | [Dependencies](rules/deps/README.md) | Cryptography libraries in npm, PyPI, Go and Rust lockfiles |

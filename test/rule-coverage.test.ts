@@ -56,6 +56,7 @@ const declareIn: Record<string, (module: string, name: string) => string> = {
   rust: (_module, name) => `fn f() { let _ = ${name}::new(); }`,
   go: (_module, name) => `package p\nimport m ${quote(goPath(name))}\nvar _ = m.${goPath(name) === name ? 'Anything' : name.slice(goPath(name).length + 1)}`,
   tls: (_module, name) => `ssl_ecdh_curve ${name};`,
+  ssh: (_module, name) => `KexAlgorithms ${name}`,
   deps: (module, name) => ({
     npm: `"${name}@^1.0.0":\n  version "1.0.0"\n`,
     pypi: `${name}==1.0\n`,
@@ -65,6 +66,7 @@ const declareIn: Record<string, (module: string, name: string) => string> = {
 };
 // The file a name is declared in, for languages read by file name: a lockfile of the rule file's registry.
 const fileIn: Record<string, (module: string) => string> = {
+  ssh: () => 'sshd_config',
   deps: (module) => ({ npm: 'yarn.lock', pypi: 'requirements.txt', go: 'go.mod', cargo: 'Cargo.lock' } as Record<string, string>)[module],
 };
 // Each rule is exercised in every language that reads its folder (C rules in C and in C++ files).
@@ -94,7 +96,7 @@ describe('rule files', () => {
   it('generates a non-trivial number of cases for every language with rules', () => {
     expect(cases.length).toBeGreaterThan(200);
     for (const language of new Set(groups.map((group) => group.language))) {
-      const minimum = language === 'python' || language === 'tls' ? 10 : 50;
+      const minimum = ['python', 'tls', 'ssh'].includes(language) ? 10 : 50;
       expect(cases.filter((item) => item.language === language).length, language).toBeGreaterThan(minimum);
     }
   });

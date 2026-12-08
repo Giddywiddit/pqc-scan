@@ -1,0 +1,13 @@
+# expect markers: one entry per method, in list order.
+Port 22
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256 # expect: mlkem768x25519-sha256 observed-resistant, sntrup761x25519-sha512 observed-resistant, X25519 needs-review
+kexalgorithms=curve25519-sha256@libssh.org,ecdh-sha2-nistp256 # expect: X25519 vulnerable, ECDH-P-256 vulnerable
+KexAlgorithms +diffie-hellman-group14-sha256 # expect: DH needs-review
+KexAlgorithms ^curve25519-sha256 # expect: X25519 vulnerable
+KexAlgorithms -mlkem768x25519-sha256,sntrup761x25519-sha512,diffie-hellman-group1-sha1 # expect: mlkem768x25519-sha256 needs-review, sntrup761x25519-sha512 needs-review
+KexAlgorithms -diffie-hellman-group1-sha1
+KexAlgorithms frodokem-x25519 # expect: - unresolved
+# KexAlgorithms curve25519-sha256
+HostKeyAlgorithms ssh-ed25519
+Match User legacy
+    KexAlgorithms diffie-hellman-group-exchange-sha256 # expect: DH vulnerable

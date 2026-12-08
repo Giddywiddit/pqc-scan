@@ -1,0 +1,6 @@
+# Unrelated keys that share a name with TLS settings are not reported.
+chart:
+  curves: [linear, smooth]
+  smoothing:
+    curves:
+      - bezier

@@ -1,0 +1,52 @@
+# OpenSSH key-exchange methods, as KexAlgorithms names them.
+module: [ssh]
+rules:
+  - id: ssh-mlkem768x25519
+    functions: []
+    names: [mlkem768x25519-sha256]
+    category: key-exchange
+    algorithm: mlkem768x25519-sha256
+    status: observed-resistant
+    note: "Hybrid ML-KEM-768 and X25519 (OpenSSH 9.9 and later, the default from 10.0): stays secure if either holds."
+  - id: ssh-sntrup761x25519
+    functions: []
+    names: [sntrup761x25519-sha512, sntrup761x25519-sha512@openssh.com]
+    category: key-exchange
+    algorithm: sntrup761x25519-sha512
+    status: observed-resistant
+    note: "Hybrid Streamlined NTRU Prime and X25519 (OpenSSH 9.0 and later). Believed to resist quantum computers, but NTRU Prime is not a NIST standard; mlkem768x25519-sha256 is."
+  - id: ssh-curve25519
+    functions: []
+    names: [curve25519-sha256, curve25519-sha256@libssh.org]
+    category: key-exchange
+    algorithm: X25519
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded sessions can be decrypted later. Offer mlkem768x25519-sha256."
+  - id: ssh-ecdh-p256
+    functions: []
+    names: [ecdh-sha2-nistp256]
+    category: key-exchange
+    algorithm: ECDH-P-256
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded sessions can be decrypted later. Offer mlkem768x25519-sha256."
+  - id: ssh-ecdh-p384
+    functions: []
+    names: [ecdh-sha2-nistp384]
+    category: key-exchange
+    algorithm: ECDH-P-384
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded sessions can be decrypted later. Offer mlkem768x25519-sha256."
+  - id: ssh-ecdh-p521
+    functions: []
+    names: [ecdh-sha2-nistp521]
+    category: key-exchange
+    algorithm: ECDH-P-521
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded sessions can be decrypted later. Offer mlkem768x25519-sha256."
+  - id: ssh-dh
+    functions: []
+    names: [diffie-hellman-group14-sha256, diffie-hellman-group16-sha512, diffie-hellman-group18-sha512, diffie-hellman-group-exchange-sha256, diffie-hellman-group14-sha1, diffie-hellman-group1-sha1, diffie-hellman-group-exchange-sha1]
+    category: key-exchange
+    algorithm: DH
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded sessions can be decrypted later. Offer mlkem768x25519-sha256."

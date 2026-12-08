@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingress-nginx-controller
+data:
+  ssl-protocols: "TLSv1.2 TLSv1.3"
+  ssl-ecdh-curve: "X25519MLKEM768:X25519:secp384r1" # expect: X25519MLKEM768 observed-resistant, X25519 needs-review, ECDH-P-384 needs-review
+---
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+      - env:
+        - name: JAVA_TOOL_OPTIONS
+          value: "-Xmx512m -Djdk.tls.namedGroups=x25519,secp256r1" # expect: X25519 vulnerable, ECDH-P-256 vulnerable

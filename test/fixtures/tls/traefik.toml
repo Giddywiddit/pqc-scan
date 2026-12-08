@@ -1,0 +1,6 @@
+[tls.options.default]
+  minVersion = "VersionTLS12"
+  curvePreferences = [ # expect: X25519 vulnerable, ECDH-P-256 vulnerable
+    "X25519",
+    "CurveP256",
+  ]

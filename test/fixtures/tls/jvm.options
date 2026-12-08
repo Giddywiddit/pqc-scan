@@ -1,0 +1,2 @@
+-Xms1g
+-Djdk.tls.namedGroups=ffdhe2048 # expect: DH vulnerable

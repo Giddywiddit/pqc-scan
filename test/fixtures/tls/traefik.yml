@@ -1,0 +1,10 @@
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      curvePreferences: # expect: X25519MLKEM768 observed-resistant, ECDH-P-521 needs-review, ECDH-P-384 needs-review
+        - X25519MLKEM768
+        - CurveP521
+        - secp384r1
+    legacy:
+      curvePreferences: ["CurveP256"] # expect: ECDH-P-256 vulnerable

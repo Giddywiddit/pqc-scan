@@ -1,5 +1,5 @@
-import { readFileSync, statSync } from 'node:fs';
-import { basename, extname, relative, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ESCAPING_REFERENCE_RULE_ID, UNRESOLVED_ALGORITHM_NOTE, finding } from './finding.ts';
 import type { LanguageAdapter } from './language.ts';
 import type { Finding, FunctionInfo, ModuleRules } from './types.ts';
@@ -33,7 +33,56 @@ export function planScan(target: string, adapters: readonly LanguageAdapter[] = 
   const nameOf = (path: string): string => (root ? relative(root, path) : basename(path)).split(sep).join('/');
   const files = sourceFiles(target, new Set(byExtension.keys()), skipped, (path) => adapters.some((adapter) => adapter.paths?.test(nameOf(path))))
     .map((path) => ({ path, name: nameOf(path), adapter: adapterFor(nameOf(path), adapters)! }));
+  if (root) files.push(...includedFiles(root, files, nameOf));
   return { root, files, unreadable: skipped.map((path) => unreadableFinding(nameOf(path) || '.')) };
+}
+
+/**
+ * Files that config files include and the folder walk did not pick up (an nginx snippet without a .conf extension), each
+ * read by the adapter of the file that includes it. A relative include is looked up from the including file's folder
+ * and from the scanned folder; an absolute one (`/etc/nginx/snippets/ssl`) by its last parts inside the scanned folder.
+ * `*` is expanded in the last part. Files outside the scanned folder are not read.
+ */
+function includedFiles(root: string, planned: PlannedFile[], nameOf: (path: string) => string): PlannedFile[] {
+  const known = new Set(planned.map((file) => file.path));
+  const added: PlannedFile[] = [];
+  const queue = planned.filter((file) => file.adapter.includes);
+  const inside = (path: string) => !relative(root, path).startsWith('..') && !isAbsolute(relative(root, path));
+  const expand = (path: string): string[] => {
+    const name = basename(path);
+    if (!name.includes('*')) return existsSync(path) && statSync(path).isFile() ? [path] : [];
+    const pattern = new RegExp(`^${name.split('*').map(escape).join('[^/]*')}$`);
+    try {
+      return readdirSync(dirname(path), { withFileTypes: true }).filter((entry) => entry.isFile() && pattern.test(entry.name)).map((entry) => join(dirname(path), entry.name)).sort();
+    } catch {
+      return [];
+    }
+  };
+  while (queue.length > 0) {
+    const file = queue.shift()!;
+    let text: string;
+    try {
+      if (statSync(file.path).size > DEFAULT_MAX_FILE_BYTES) continue;
+      text = readFileSync(file.path, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const written of file.adapter.includes!(text, file.name)) {
+      const parts = written.split(/[\\/]/).filter(Boolean);
+      const candidates = isAbsolute(written) || written.startsWith('/')
+        ? parts.slice(0, -1).map((_, index) => join(root, ...parts.slice(index)))
+        : [resolve(dirname(file.path), written), resolve(root, written)];
+      const found = candidates.filter(inside).map(expand).find((paths) => paths.length > 0) ?? [];
+      for (const path of found) {
+        if (known.has(path)) continue;
+        known.add(path);
+        const included = { path, name: nameOf(path), adapter: file.adapter };
+        added.push(included);
+        queue.push(included);
+      }
+    }
+  }
+  return added;
 }
 
 /** One rules array per language for the whole scan, so adapters can build their lookup tables once and reuse them. */

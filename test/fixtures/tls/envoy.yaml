@@ -1,0 +1,16 @@
+static_resources:
+  listeners:
+  - filter_chains:
+    - transport_socket:
+        typed_config:
+          common_tls_context:
+            tls_params:
+              ecdh_curves: # expect: X25519MLKEM768 observed-resistant, X25519 needs-review
+              - X25519MLKEM768
+
+              # classical fallback
+              - X25519
+              tls_minimum_protocol_version: TLSv1_3
+          other:
+            tls_params:
+              ecdh_curves: [P-256, P-384] # expect: ECDH-P-256 vulnerable, ECDH-P-384 vulnerable
