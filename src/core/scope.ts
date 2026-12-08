@@ -1,6 +1,11 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Scope } from './types.ts';
+import { isTooLarge } from './finding.ts';
+import type { LanguageAdapter } from './language.ts';
+import type { Finding, Scope } from './types.ts';
+
+/** A scanned file, as the import check needs it: `text` may be empty, and is then read from `path`. */
+interface ImportingFile { name: string; path: string; adapter: LanguageAdapter; findings: Finding[]; text: string }
 
 // Folder names that only ever hold copies of other people's code. A Go module's vendor folder and Cargo's target
 // folder are not scanned at all (walk.ts); these are scanned and labelled, since a copied library is still shipped.
@@ -134,4 +139,33 @@ export function scopeOf(file: string, context?: ScopeContext): Scope {
   }
   if (folders.some((folder) => TEST_FOLDERS.has(folder.toLowerCase())) || TEST_FILE.test(name) || TEST_SUPPORT_FILE.test(name)) return 'test';
   return 'source';
+}
+
+/**
+ * Files that look like test code by their path but that production code imports, directly or through other such files:
+ * they ship, so they count as source. Only for languages whose adapter resolves local imports, and never for a file
+ * that `.pqc-scan.json` sets to test.
+ */
+export function importedByProduction(files: ImportingFile[], scopes: Map<string, string>, context: ScopeContext): Set<string> {
+  const promoted = new Set<string>();
+  for (const adapter of new Set(files.map((item) => item.adapter))) {
+    if (!adapter.localImports || !adapter.resolveImport) continue;
+    const own = files.filter((item) => item.adapter === adapter);
+    const candidate = (item: ImportingFile) => scopes.get(item.name) === 'test' && !configuredScope(item.name, context);
+    // Only worth reading imports when some test-looking file has a finding.
+    if (!own.some((item) => candidate(item) && item.findings.length > 0)) continue;
+    const byPath = new Map(own.map((item) => [item.path, item] as const));
+    const known = new Set(byPath.keys());
+    const queue = own.filter((item) => scopes.get(item.name) === 'source' && !isTooLarge(item.findings));
+    while (queue.length > 0) {
+      const item = queue.pop()!;
+      for (const { specifier } of adapter.localImports(item.text || readFileSync(item.path, 'utf8'), item.name)) {
+        const target = byPath.get(adapter.resolveImport(item.path, specifier, known) ?? '');
+        if (!target || !candidate(target) || promoted.has(target.name) || isTooLarge(target.findings)) continue;
+        promoted.add(target.name);
+        queue.push(target);
+      }
+    }
+  }
+  return promoted;
 }

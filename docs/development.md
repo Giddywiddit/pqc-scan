@@ -8,13 +8,11 @@ npm run typecheck   # check the TypeScript code for type errors
 
 ## How the code is organised
 
-- `src/core/`: everything shared by all languages: walking folders, loading and matching rules, the cross-file check, loading tree-sitter parsers, scanning on several threads (`parallel.ts`) and the `--cache` file (`cache.ts`).
-- `src/languages/<name>/`: one adapter per language. An adapter does one job: read one file and list its cryptography findings.
-- `rules/<name>/`: the rules for that language, one YAML file per library, and a `README.md` describing what is covered.
-- `src/languages/deps/`: reads lockfiles (`package-lock.json`, `go.mod`, `Cargo.lock` and others) and reports the cryptography libraries `rules/deps/` names. It is chosen by file name (`paths` in the adapter), not extension.
-- `src/live/tls.ts`: the `--tls` check of a running server; `src/live/starttls.ts` asks plain-text servers (SMTP, IMAP, POP3, FTP, PostgreSQL, LDAP, XMPP) to switch to TLS first. It reads the key-exchange groups from `rules/tls/`, like the config-file adapter in `src/languages/tls/`.
-- `src/live/logs.ts`: `--tls-log`, which counts the key exchange named in a TLS server's access log.
-- `src/output/`: the text and `--json` output. The JSON format is described by `schema/report-v1.schema.json`.
+- `src/core/`: everything shared by all readers: walking folders and following config includes (`walk.ts`, `includes.ts`), loading and matching rules, the cross-file check, scopes (`scope.ts`), key-exchange lists (`key-exchange.ts`), loading tree-sitter parsers, scanning on several threads (`parallel.ts`) and the `--cache` file (`cache.ts`).
+- `src/languages/<name>/`: one adapter per kind of file. An adapter does one job: read one file and list its cryptography findings. Most are programming languages; `tls` and `ssh` read configuration, and `deps` reads lockfiles. An adapter is chosen by extension, or by path (`paths`) for files such as `go.mod` or `sshd_config`.
+- `rules/<name>/`: the rules for that adapter, one YAML file per library (or per registry, or per kind of setting), and a `README.md` describing what is covered.
+- `src/live/`: checks of running systems, not files. `tls.ts` is `--tls`; `starttls.ts` asks plain-text servers (SMTP, IMAP, POP3, FTP, PostgreSQL, LDAP, XMPP) to switch to TLS first; `logs.ts` is `--tls-log`. They name groups with `rules/tls/`, through `core/key-exchange.ts`.
+- `src/output/`: the text, `--json`, SARIF, CBOM and baseline output. The JSON format is described by `schema/report-v1.schema.json`.
 
 ## Adding a library
 
@@ -34,6 +32,12 @@ npm run typecheck   # check the TypeScript code for type errors
 6. Add one line for the language to the table in the main `README.md`.
 
 The tests fail if a `rules/<name>/` folder has no adapter, an adapter has no rules, or a language has no README.
+
+## Adding a config setting, lockfile or protocol
+
+- **A TLS setting** (another server's key-exchange directive): add its pattern to `DIRECTIVES` in `src/languages/tls/adapter.ts`, or its key to `LIST_KEY` if its value is a list. Add any new spelling of a group to `rules/tls/groups.yaml`, a marked example to `test/fixtures/tls/`, and a row to `rules/tls/README.md`.
+- **A lockfile**: write a reader in `src/languages/deps/adapter.ts` that returns each package with its line, and add it to `FILES`. Add the registry's libraries to `rules/deps/<registry>.yaml`, a marked example to `test/fixtures/deps/`, and a row to `rules/deps/README.md`.
+- **A protocol that switches to TLS**: add a function to `src/live/starttls.ts` that talks the protocol up to the TLS handshake, its name to `STARTTLS_PROTOCOLS` and its default port to `STARTTLS_PORTS` in `src/live/tls.ts`, and a fake server to `test/starttls.test.ts`.
 
 ## How the tests are organised
 

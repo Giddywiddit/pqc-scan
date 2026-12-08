@@ -1,9 +1,10 @@
-import { lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { ESCAPING_REFERENCE_RULE_ID, UNRESOLVED_ALGORITHM_NOTE, finding } from './finding.ts';
+import { readFileSync, statSync } from 'node:fs';
+import { basename, extname, relative, sep } from 'node:path';
+import { ESCAPING_REFERENCE_RULE_ID, TOO_LARGE_RULE_ID, UNRESOLVED_ALGORITHM_NOTE, finding, isTooLarge } from './finding.ts';
+import { includedFiles } from './includes.ts';
 import type { LanguageAdapter } from './language.ts';
 import type { Finding, FunctionInfo, ModuleRules } from './types.ts';
-import { configuredScope, scopeContext, scopeOf, type ScopeContext } from './scope.ts';
+import { importedByProduction, scopeContext, scopeOf } from './scope.ts';
 import { sourceFiles } from './walk.ts';
 import { escape } from './syntax.ts';
 import { type CallSite, wrapperNote, wrapperResult } from './wrappers.ts';
@@ -33,64 +34,8 @@ export function planScan(target: string, adapters: readonly LanguageAdapter[] = 
   const nameOf = (path: string): string => (root ? relative(root, path) : basename(path)).split(sep).join('/');
   const files = sourceFiles(target, new Set(byExtension.keys()), skipped, (path) => adapters.some((adapter) => adapter.paths?.test(nameOf(path))))
     .map((path) => ({ path, name: nameOf(path), adapter: adapterFor(nameOf(path), adapters)! }));
-  if (root) files.push(...includedFiles(root, files, nameOf));
+  if (root) files.push(...includedFiles(root, files, nameOf, DEFAULT_MAX_FILE_BYTES));
   return { root, files, unreadable: skipped.map((path) => unreadableFinding(nameOf(path) || '.')) };
-}
-
-/**
- * Files that config files include and the folder walk did not pick up (an nginx snippet without a .conf extension), each
- * read by the adapter of the file that includes it. A relative include is looked up from the including file's folder
- * and from the scanned folder; an absolute one (`/etc/nginx/snippets/ssl`) by its last parts inside the scanned folder.
- * `*` is expanded in the last part. Files outside the scanned folder are not read.
- */
-function includedFiles(root: string, planned: PlannedFile[], nameOf: (path: string) => string): PlannedFile[] {
-  const known = new Set(planned.map((file) => file.path));
-  const added: PlannedFile[] = [];
-  const queue = planned.filter((file) => file.adapter.includes);
-  const inside = (path: string) => !relative(root, path).startsWith('..') && !isAbsolute(relative(root, path));
-  // Symbolic links are not followed, as the folder walk does not follow them: one could point outside the scanned folder.
-  const isFile = (path: string) => {
-    try {
-      return lstatSync(path).isFile();
-    } catch {
-      return false;
-    }
-  };
-  const expand = (path: string): string[] => {
-    const name = basename(path);
-    if (!name.includes('*')) return isFile(path) ? [path] : [];
-    const pattern = new RegExp(`^${name.split('*').map(escape).join('[^/]*')}$`);
-    try {
-      return readdirSync(dirname(path), { withFileTypes: true }).filter((entry) => entry.isFile() && pattern.test(entry.name)).map((entry) => join(dirname(path), entry.name)).sort();
-    } catch {
-      return [];
-    }
-  };
-  while (queue.length > 0) {
-    const file = queue.shift()!;
-    let text: string;
-    try {
-      if (statSync(file.path).size > DEFAULT_MAX_FILE_BYTES) continue;
-      text = readFileSync(file.path, 'utf8');
-    } catch {
-      continue;
-    }
-    for (const written of file.adapter.includes!(text, file.name)) {
-      const parts = written.split(/[\\/]/).filter(Boolean);
-      const candidates = isAbsolute(written) || written.startsWith('/')
-        ? parts.slice(0, -1).map((_, index) => join(root, ...parts.slice(index)))
-        : [resolve(dirname(file.path), written), resolve(root, written)];
-      const found = candidates.filter(inside).map(expand).find((paths) => paths.length > 0) ?? [];
-      for (const path of found) {
-        if (known.has(path)) continue;
-        known.add(path);
-        const included = { path, name: nameOf(path), adapter: file.adapter };
-        added.push(included);
-        queue.push(included);
-      }
-    }
-  }
-  return added;
 }
 
 /** One rules array per language for the whole scan, so adapters can build their lookup tables once and reuse them. */
@@ -107,7 +52,7 @@ export const DEFAULT_MAX_FILE_BYTES = 20 * 1024 * 1024;
 /** The finding for a file too large to read: reported, not skipped, so a large file cannot hide anything. */
 export function tooLargeFinding(name: string, bytes: number, maxBytes: number): Finding {
   const mb = (size: number) => `${Number((size / 1024 / 1024).toFixed(1))} MB`;
-  return finding(name, 1, 'file-too-large', 'unknown', null, 'unresolved',
+  return finding(name, 1, TOO_LARGE_RULE_ID, 'unknown', null, 'unresolved',
     `Not scanned: the file is ${mb(bytes)}, over the ${mb(maxBytes)} limit. Check it by hand, or scan it with a higher --max-file-size.`);
 }
 
@@ -143,35 +88,6 @@ export function finishScan(root: string | undefined, files: PlannedFile[], findi
 }
 
 /**
- * Files that look like test code by their path but that production code imports, directly or through other such files:
- * they ship, so they count as source. Only for languages whose adapter resolves local imports, and never for a file
- * that `.pqc-scan.json` sets to test.
- */
-function importedByProduction(files: ScannedFile[], scopes: Map<string, string>, context: ScopeContext): Set<string> {
-  const promoted = new Set<string>();
-  for (const adapter of new Set(files.map((item) => item.adapter))) {
-    if (!adapter.localImports || !adapter.resolveImport) continue;
-    const own = files.filter((item) => item.adapter === adapter);
-    const candidate = (item: ScannedFile) => scopes.get(item.name) === 'test' && !configuredScope(item.name, context);
-    // Only worth reading imports when some test-looking file has a finding.
-    if (!own.some((item) => candidate(item) && item.findings.length > 0)) continue;
-    const byPath = new Map(own.map((item) => [item.path, item] as const));
-    const known = new Set(byPath.keys());
-    const queue = own.filter((item) => scopes.get(item.name) === 'source' && !item.findings.some((finding) => finding.ruleId === 'file-too-large'));
-    while (queue.length > 0) {
-      const item = queue.pop()!;
-      for (const { specifier } of adapter.localImports(item.text || readFileSync(item.path, 'utf8'), item.name)) {
-        const target = byPath.get(adapter.resolveImport(item.path, specifier, known) ?? '');
-        if (!target || !candidate(target) || promoted.has(target.name) || target.findings.some((finding) => finding.ruleId === 'file-too-large')) continue;
-        promoted.add(target.name);
-        queue.push(target);
-      }
-    }
-  }
-  return promoted;
-}
-
-/**
  * Follows functions whose crypto algorithm is one of their parameters to where they are called (see wrappers.ts), in
  * every file of a language that can call them: the same language, or one that uses its rules (C functions are called
  * from C++, and from Go through cgo). Files are read only if they mention a wrapper's name.
@@ -200,7 +116,7 @@ export function wrapperCallerFiles(files: PlannedFile[], findings: Finding[][], 
   }));
   if (names.size === 0) return [];
   const called = new RegExp(`(?<![\\w$])(?:${[...names].map(escape).join('|')})\\s*\\(`);
-  return files.flatMap((file, index) => (file.adapter.callSites && !findings[index].some((finding) => finding.ruleId === 'file-too-large') && called.test(readFileSync(file.path, 'utf8')) ? [index] : []));
+  return files.flatMap((file, index) => (file.adapter.callSites && !isTooLarge(findings[index]) && called.test(readFileSync(file.path, 'utf8')) ? [index] : []));
 }
 
 function addCallsToWrappers(files: ScannedFile[], rules: ModuleRules[], prefetched?: ReadonlyMap<string, CallSite[]>): void {
@@ -230,7 +146,7 @@ function addCallsToWrappers(files: ScannedFile[], rules: ModuleRules[], prefetch
     const marks = files.filter((item) => item.adapter === language)
       .flatMap((item) => item.findings.flatMap((finding) => (finding.wrapper && !ruleFunctions.has(definedAs(finding.wrapper.function)) ? [{ ...finding.wrapper, language: language.id }] : [])));
     if (marks.length === 0) continue;
-    const callers = files.filter((item) => item.adapter.callSites && !item.findings.some((finding) => finding.ruleId === 'file-too-large')
+    const callers = files.filter((item) => item.adapter.callSites && !isTooLarge(item.findings)
       && (item.adapter === language || item.adapter.alsoUsesRulesOf?.includes(language.id)));
     const { findings: added, callers: summary } = wrapperResult(marks, rulesById, (names) => {
       // One search per round for any of the names followed by `(`, so files that never call them are not parsed.

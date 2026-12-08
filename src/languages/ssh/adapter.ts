@@ -1,7 +1,7 @@
 import { finding } from '../../core/finding.ts';
 import type { LanguageAdapter } from '../../core/language.ts';
 import type { Finding, ModuleRules } from '../../core/types.ts';
-import { groupFindings, groupTable } from '../tls/adapter.ts';
+import { groupFindings, groupTable } from '../../core/key-exchange.ts';
 
 // OpenSSH client and server configuration: the key-exchange methods `KexAlgorithms` allows. See rules/ssh/README.md.
 const KEX = /^\s*KexAlgorithms(?:\s*=\s*|\s+)(\S+)/i;
@@ -21,7 +21,8 @@ function scanSource(text: string, file: string, rules: ModuleRules[]): Finding[]
         `Removes ${name} from OpenSSH's defaults. Unless another post-quantum method remains, connections fall back to classical key exchange, which a quantum computer could break.`));
     }
     // `+list` appends to the defaults; `^list` puts the methods first, ahead of the defaults.
-    return groupFindings(names, table, file, index + 1, 'ssh-unknown-kex', value.startsWith('+'), value.startsWith('+') ? APPENDED_NOTE : undefined);
+    const appended = value.startsWith('+');
+    return groupFindings(names, table, file, index + 1, { unknown: 'ssh-unknown-kex', fallbackOnly: appended, ...(appended ? { fallbackNote: APPENDED_NOTE } : {}) });
   });
 }
 

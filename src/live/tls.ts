@@ -2,7 +2,7 @@ import { connect as connectTcp, isIP } from 'node:net';
 import tls from 'node:tls';
 import { finding } from '../core/finding.ts';
 import type { Finding, ModuleRules } from '../core/types.ts';
-import { groupTable } from '../languages/tls/adapter.ts';
+import { groupTable } from '../core/key-exchange.ts';
 import { STARTTLS_PROTOCOLS, type StartTlsProtocol, startTls } from './starttls.ts';
 
 // A live check of one TLS server: what it negotiates when offered hybrid post-quantum key exchange, whether it still

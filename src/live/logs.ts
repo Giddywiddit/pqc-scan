@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';
 import { finding } from '../core/finding.ts';
 import type { Finding, ModuleRules, Rule } from '../core/types.ts';
-import { groupTable } from '../languages/tls/adapter.ts';
+import { groupTable } from '../core/key-exchange.ts';
 
 // Counts the key exchange real clients negotiated, from a TLS terminator's access log: nginx with $ssl_curve in its
 // log_format, or any log with the negotiated group as a field of its own. A handshake check (--tls) describes one
