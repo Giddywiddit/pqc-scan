@@ -28,7 +28,7 @@ const showBanner = !json && !quiet;
 
 if (!target && tlsTargets.length === 0) {
   if (showBanner) console.log(MASCOT_BANNER);
-  console.error('Usage: pqc-scan [<path>] [--tls <host[:port]>]... [--json] [--quiet] [--sarif <file>] [--cbom <file>] [--baseline <file>] [--write-baseline <file>] [--cache <file>] [--max-file-size <MB>] [--exclude test,vendored]');
+  console.error('Usage: pqc-scan [<path>] [--tls <host[:port]>]... [--json] [--quiet] [--sarif <file>] [--cbom <file>] [--baseline <file>] [--write-baseline <file>] [--cache <file>] [--max-file-size <MB>] [--exclude test,vendored,dependency]');
   process.exit(2);
 }
 
@@ -64,7 +64,7 @@ for (const option of ['cache', 'sarif', 'cbom', 'write-baseline'] as const) {
 // --exclude test,vendored leaves findings in those scopes (see core/scope.ts) out of every output and the exit status.
 const excluded = new Set(typeof values.exclude === 'string' ? values.exclude.split(',').map((item) => item.trim()).filter(Boolean) : []);
 if (values.exclude !== undefined && (excluded.size === 0 || [...excluded].some((item) => !(SCOPES as readonly string[]).includes(item) || item === 'source'))) {
-  console.error('pqc-scan: --exclude takes test, vendored or both, for example --exclude test,vendored');
+  console.error('pqc-scan: --exclude takes test, vendored, dependency or a list of them, for example --exclude test,vendored');
   process.exit(2);
 }
 

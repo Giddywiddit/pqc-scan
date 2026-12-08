@@ -49,7 +49,7 @@ Each finding is one of:
 | `--cbom <file>` | A CycloneDX 1.7 cryptography bill of materials. |
 | `--write-baseline <file>`, `--baseline <file>` | Accepts the current findings, so CI fails only on new ones. |
 | `--tls <host[:port]>` | Also checks a live server; repeat for more ([below](#live-servers-and-config-files)). SARIF leaves these out, since code scanning alerts must point at a file. |
-| `--exclude test,vendored` | Leaves findings in test code, vendored code or both out of every output and the exit status, and says how many it left out. |
+| `--exclude test,vendored,dependency` | Leaves findings in test code, vendored code, dependencies or any mix out of every output and the exit status, and says how many it left out. |
 
 The exit status is 1 when anything is vulnerable, needs review or is unresolved. There is a [GitHub Action](docs/github-action.md).
 
@@ -72,6 +72,19 @@ Every finding has a scope: `source`, `test` or `vendored`. It is judged in this 
 Two checks guard against hiding real code. In JavaScript and TypeScript, a file that looks like test code but is imported by production code, directly or through other such files, counts as source, and its finding says why. And `--exclude` prints how many findings it left out of each scope.
 
 The text output marks `[test]` and `[vendored]` findings, and `--json`, SARIF and the CBOM carry the scope. `node_modules`, a Go module's `vendor/` and a Rust project's `target/` are not scanned at all. `.pqc-scan.json` is part of your code: with `--exclude`, a change to it can hide findings, so review it like code.
+
+## Dependencies
+
+Libraries your project installs are not scanned as code, but their cryptography still ships. pqc-scan reads `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.mod` and `Cargo.lock`, and reports the cryptography libraries in them, direct or pulled in by other packages ([details](rules/deps/README.md)).
+
+```
+VULNERABLE  package-lock.json:1840                   node-forge
+            Pulled in by another dependency, for development only (node-forge 1.3.1). Implements RSA, X.509 and TLS ...
+REVIEW      package-lock.json:2211                   jsonwebtoken
+            A direct dependency (jsonwebtoken 9.0.2). A JWT or JOSE library. RS*, PS* and ES* tokens use ...
+```
+
+A dependency is not a use: the code scan shows what your own code calls. The CBOM lists each library version with its package URL.
 
 ## Live servers and config files
 
@@ -105,3 +118,4 @@ What this still does not see: what other clients negotiate (a handshake describe
 | [Go](rules/go/README.md) | Standard library, golang.org/x/crypto, CIRCL, golang-jwt |
 | [Python](rules/python/README.md) | cryptography, PyJWT, PyCryptodome, ecdsa, hashlib, Paramiko, PyNaCl |
 | [TLS configuration](rules/tls/README.md) | Key-exchange groups set in nginx, Apache, HAProxy and OpenSSL config files |
+| [Dependencies](rules/deps/README.md) | Cryptography libraries in npm, PyPI, Go and Rust lockfiles |

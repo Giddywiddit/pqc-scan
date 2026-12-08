@@ -8,7 +8,7 @@ const adapterFor = (language: string) => languages.find((adapter) => adapter.id 
 const rulesFor = rulesByAdapter(loadRules());
 beforeAll(() => loadLanguages());
 
-interface Case { name: string; language: string; code: string; expected: { ruleId: string; algorithm: string | null; status: string }[] }
+interface Case { name: string; language: string; code: string; file?: string; expected: { ruleId: string; algorithm: string | null; status: string }[] }
 
 const quote = (text: string) => JSON.stringify(text);
 const nested = (path: string, value: string): string => path.split('.').reduceRight((inner, key) => `{ ${key}: ${inner} }`, quote(value));
@@ -56,13 +56,23 @@ const declareIn: Record<string, (module: string, name: string) => string> = {
   rust: (_module, name) => `fn f() { let _ = ${name}::new(); }`,
   go: (_module, name) => `package p\nimport m ${quote(goPath(name))}\nvar _ = m.${goPath(name) === name ? 'Anything' : name.slice(goPath(name).length + 1)}`,
   tls: (_module, name) => `ssl_ecdh_curve ${name};`,
+  deps: (module, name) => ({
+    npm: `"${name}@^1.0.0":\n  version "1.0.0"\n`,
+    pypi: `${name}==1.0\n`,
+    go: `module example.com/m\n\nrequire ${name} v1.0.0\n`,
+    cargo: `[[package]]\nname = "${name}"\nversion = "1.0.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n`,
+  } as Record<string, string>)[module],
+};
+// The file a name is declared in, for languages read by file name: a lockfile of the rule file's registry.
+const fileIn: Record<string, (module: string) => string> = {
+  deps: (module) => ({ npm: 'yarn.lock', pypi: 'requirements.txt', go: 'go.mod', cargo: 'Cargo.lock' } as Record<string, string>)[module],
 };
 // Each rule is exercised in every language that reads its folder (C rules in C and in C++ files).
 for (const group of groups) for (const adapter of languages.filter((item) => [item.id, ...(item.alsoUsesRulesOf ?? [])].includes(group.language))) {
   const language = adapter.id;
   for (const rule of group.rules) {
     for (const name of rule.names ?? []) {
-      cases.push({ name: `${language} ${rule.id}: name ${name}`, language, code: declareIn[language](group.module[0], name), expected: [{ ruleId: rule.id, algorithm: rule.algorithm ?? null, status: rule.status ?? 'unresolved' }] });
+      cases.push({ name: `${language} ${rule.id}: name ${name}`, language, code: declareIn[language](group.module[0], name), file: fileIn[language]?.(group.module[0]), expected: [{ ruleId: rule.id, algorithm: rule.algorithm ?? null, status: rule.status ?? 'unresolved' }] });
     }
     for (const fn of rule.functions) {
       const call = (args: string[]) => callIn[language](group.module[0], fn, args, group.language);
@@ -121,7 +131,7 @@ describe('rule files', () => {
 
   it.each(cases.map((item) => [item.name, item] as const))('%s', (_name, item) => {
     const rules = rulesFor.get(adapterFor(item.language))!;
-    const findings = adapterFor(item.language).scanSource(item.code, 'f', rules).map(({ ruleId, algorithm, status }) => ({ ruleId, algorithm, status }));
+    const findings = adapterFor(item.language).scanSource(item.code, item.file ?? 'f', rules).map(({ ruleId, algorithm, status }) => ({ ruleId, algorithm, status }));
     expect(findings).toEqual(item.expected);
   });
 });

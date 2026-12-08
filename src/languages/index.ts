@@ -6,6 +6,7 @@ import { javascript } from './javascript/adapter.ts';
 import { rust } from './rust/adapter.ts';
 import { python } from './python/adapter.ts';
 import { tls } from './tls/adapter.ts';
+import { deps } from './deps/adapter.ts';
 
 /** Every language the scanner can read. Adding a language means adding one adapter here plus its rules/<id>/ folder. */
-export const languages: readonly LanguageAdapter[] = [javascript, c, cpp, rust, go, python, tls];
+export const languages: readonly LanguageAdapter[] = [javascript, c, cpp, rust, go, python, tls, deps];

@@ -1,0 +1,41 @@
+# Python packages, as requirements*.txt, poetry.lock, uv.lock and Pipfile.lock list them. Names compare as PyPI
+# compares them (case, - _ and . do not matter).
+module: [pypi]
+rules:
+  - id: pypi-rsa
+    functions: []
+    names: [rsa]
+    category: encryption
+    algorithm: RSA
+    status: vulnerable
+    note: "An RSA library. A quantum computer could work out its private keys."
+  - id: pypi-elliptic-curves
+    functions: []
+    names: [ecdsa, fastecdsa, coincurve, ed25519, starkbank-ecdsa]
+    category: signature
+    status: vulnerable
+    note: "An elliptic-curve signature library. A quantum computer could work out its private keys."
+  - id: pypi-ssh
+    functions: []
+    names: [paramiko]
+    category: key-exchange
+    status: vulnerable
+    note: "An SSH library whose key exchange and host keys are classical (RSA, elliptic curves, Diffie-Hellman)."
+  - id: pypi-general
+    functions: []
+    names: [cryptography, pycryptodome, pycryptodomex, pycrypto, pyopenssl, pynacl, m2crypto, asyncssh]
+    category: unknown
+    status: needs-review
+    note: "A general cryptography library with quantum-vulnerable public-key algorithms among others. The code scan shows which ones your own code calls."
+  - id: pypi-jose
+    functions: []
+    names: [pyjwt, python-jose, jwcrypto, authlib, josepy]
+    category: signature
+    status: needs-review
+    note: "A JWT or JOSE library. RS*, PS* and ES* tokens use quantum-vulnerable signatures; HS* tokens use HMAC. Which ones your code uses decides the risk."
+  - id: pypi-post-quantum
+    functions: []
+    names: [liboqs-python, pqcrypto, kyber-py, dilithium-py]
+    category: key-exchange
+    status: observed-resistant
+    note: "A post-quantum library (ML-KEM, ML-DSA or other NIST algorithms)."

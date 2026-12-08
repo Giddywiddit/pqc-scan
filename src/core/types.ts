@@ -4,8 +4,11 @@ export type Status = (typeof STATUSES)[number];
 export const CATEGORIES = ['keygen', 'key-exchange', 'encryption', 'signature', 'symmetric', 'hash', 'random', 'unknown'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-export const SCOPES = ['source', 'test', 'vendored'] as const;
-/** Whether a finding is in the project's own code, its tests, or a copied third-party library (see scope.ts). */
+export const SCOPES = ['source', 'test', 'vendored', 'dependency'] as const;
+/**
+ * Whether a finding is in the project's own code, its tests, a copied third-party library (see scope.ts), or a library
+ * listed in a lockfile (see languages/deps).
+ */
 export type Scope = (typeof SCOPES)[number];
 
 export interface TraceStep {
@@ -23,6 +26,8 @@ export interface Finding {
   note?: string;
   /** Set by the core once the scan is finished. */
   scope?: Scope;
+  /** For a library listed in a lockfile: its registry, name and the versions the file holds. */
+  package?: { ecosystem: string; name: string; versions: string[] };
   /** Internal, removed before output: the algorithm is a parameter of the function around this call (see wrappers.ts). */
   wrapper?: WrapperMark;
 }

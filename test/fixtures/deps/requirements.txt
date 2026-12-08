@@ -1,0 +1,10 @@
+# Pinned for production.
+cryptography==43.0.1  # expect: - needs-review
+PyJWT[crypto]>=2.8 ; python_version >= "3.9"  # expect: - needs-review
+requests==2.32.3
+PyCryptodome==3.20.0  # expect: - needs-review
+-r base.txt
+--index-url https://pypi.org/simple
+git+https://github.com/example/rsa.git
+kyber_py==1.0.1  # expect: - observed-resistant
+rsa  # expect: RSA vulnerable

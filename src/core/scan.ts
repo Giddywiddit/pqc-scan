@@ -19,6 +19,11 @@ export async function loadLanguages(adapters: readonly LanguageAdapter[] = langu
   await Promise.all(adapters.map((adapter) => adapter.load?.()));
 }
 
+/** The adapter that reads a file, from its path relative to the scanned folder: by path first, then by extension. */
+export function adapterFor(name: string, adapters: readonly LanguageAdapter[] = languages): LanguageAdapter | undefined {
+  return adapters.find((adapter) => adapter.paths?.test(name)) ?? adapters.find((adapter) => adapter.extensions.includes(extname(name)));
+}
+
 /** Every source file under `target` that one of `adapters` reads, in a fixed order. */
 export function planScan(target: string, adapters: readonly LanguageAdapter[] = languages): { root: string | undefined; files: PlannedFile[]; unreadable: Finding[] } {
   const root = statSync(target).isDirectory() ? target : undefined;
@@ -26,8 +31,8 @@ export function planScan(target: string, adapters: readonly LanguageAdapter[] = 
   const skipped: string[] = [];
   // Reported file names use `/` on every system, so reports and baselines are the same on Windows.
   const nameOf = (path: string): string => (root ? relative(root, path) : basename(path)).split(sep).join('/');
-  const files = sourceFiles(target, new Set(byExtension.keys()), skipped)
-    .map((path) => ({ path, name: nameOf(path), adapter: byExtension.get(extname(path))! }));
+  const files = sourceFiles(target, new Set(byExtension.keys()), skipped, (path) => adapters.some((adapter) => adapter.paths?.test(nameOf(path))))
+    .map((path) => ({ path, name: nameOf(path), adapter: adapterFor(nameOf(path), adapters)! }));
   return { root, files, unreadable: skipped.map((path) => unreadableFinding(nameOf(path) || '.')) };
 }
 

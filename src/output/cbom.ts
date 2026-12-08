@@ -113,10 +113,48 @@ export function algorithmProperties(algorithm: string, vulnerable: boolean): Alg
 
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** The CBOM for `findings`, from a scan of `target`. Findings whose algorithm is not known share one component. */
+/** Package URL types (https://github.com/package-url/purl-spec) for the registries lockfiles name. */
+const PURL_TYPES: Record<string, string> = { npm: 'npm', pypi: 'pypi', go: 'golang', cargo: 'cargo' };
+
+/** A package URL: `pkg:npm/%40noble/curves@1.4.0`, `pkg:golang/golang.org/x/crypto@v0.31.0`. */
+export function purl(ecosystem: string, name: string, version: string): string {
+  const type = PURL_TYPES[ecosystem] ?? ecosystem;
+  const path = type === 'pypi' ? name.toLowerCase().replace(/[-_.]+/g, '-') : name;
+  return `pkg:${type}/${path.split('/').map(encodeURIComponent).join('/')}${version ? `@${encodeURIComponent(version)}` : ''}`;
+}
+
+/** One library component per package version a lockfile lists, with where it is listed and what pqc-scan says of it. */
+function libraryComponents(findings: Finding[]): object[] {
+  const byPurl = new Map<string, { name: string; version: string; items: Finding[] }>();
+  for (const item of findings) {
+    for (const version of item.package!.versions.length ? item.package!.versions : ['']) {
+      const ref = purl(item.package!.ecosystem, item.package!.name, version);
+      if (!byPurl.has(ref)) byPurl.set(ref, { name: item.package!.name, version, items: [] });
+      byPurl.get(ref)!.items.push(item);
+    }
+  }
+  return [...byPurl].sort(([left], [right]) => left.localeCompare(right)).map(([ref, { name, version, items }]) => ({
+    type: 'library',
+    'bom-ref': ref,
+    name,
+    ...(version ? { version } : {}),
+    purl: ref,
+    evidence: { occurrences: items.map((item) => ({ location: item.file.split('\\').join('/'), line: item.line, ...(item.note ? { additionalContext: item.note } : {}) })) },
+    properties: [
+      ...[...new Set(items.map((item) => item.status))].sort().map((status) => ({ name: 'pqc-scan:status', value: status })),
+      ...[...new Set(items.flatMap((item) => (item.algorithm ? [item.algorithm] : [])))].sort().map((algorithm) => ({ name: 'pqc-scan:algorithm', value: algorithm })),
+      ...[...new Set(items.flatMap((item) => (item.scope ? [item.scope] : [])))].sort().map((scope) => ({ name: 'pqc-scan:scope', value: scope })),
+    ],
+  }));
+}
+
+/**
+ * The CBOM for `findings`, from a scan of `target`. Findings whose algorithm is not known share one component. Libraries
+ * listed in lockfiles are library components with a package URL.
+ */
 export function toCbom(findings: Finding[], target: string): object {
   const groups = new Map<string, Finding[]>();
-  for (const item of findings) {
+  for (const item of findings.filter((finding) => !finding.package)) {
     const name = item.algorithm ?? 'Unresolved';
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name)!.push(item);
@@ -154,6 +192,6 @@ export function toCbom(findings: Finding[], target: string): object {
       tools: { components: [{ type: 'application', name: 'pqc-scan', version }] },
       component: { type: 'application', 'bom-ref': 'scanned', name: basename(target) },
     },
-    components,
+    components: [...components, ...libraryComponents(findings.filter((finding) => finding.package))],
   };
 }

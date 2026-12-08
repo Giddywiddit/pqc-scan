@@ -1,0 +1,52 @@
+# npm packages, as package-lock.json, npm-shrinkwrap.json, yarn.lock and pnpm-lock.yaml list them.
+module: [npm]
+rules:
+  - id: npm-rsa
+    functions: []
+    names: [node-rsa]
+    category: encryption
+    algorithm: RSA
+    status: vulnerable
+    note: "An RSA library. A quantum computer could work out its private keys. The code scan shows where your own code calls it."
+  - id: npm-elliptic-curves
+    functions: []
+    names: [elliptic, "@noble/curves", "@noble/ed25519", "@noble/secp256k1", tweetnacl, tweetnacl-util, secp256k1]
+    category: signature
+    status: vulnerable
+    note: "An elliptic-curve library (ECDSA, EdDSA or ECDH). A quantum computer could work out its private keys."
+  - id: npm-forge
+    functions: []
+    names: [node-forge]
+    category: unknown
+    status: vulnerable
+    note: "Implements RSA, X.509 and TLS in JavaScript, with no post-quantum algorithms. Often pulled in to make self-signed certificates for development servers."
+  - id: npm-ssh
+    functions: []
+    names: [ssh2, sshpk]
+    category: key-exchange
+    status: vulnerable
+    note: "An SSH library whose key exchange and host keys are classical (RSA, elliptic curves, Diffie-Hellman)."
+  - id: npm-jose
+    functions: []
+    names: [jsonwebtoken, jws, jwa, jose, node-jose, jsrsasign, "@panva/jose"]
+    category: signature
+    status: needs-review
+    note: "A JWT or JOSE library. RS*, PS* and ES* tokens use quantum-vulnerable signatures; HS* tokens use HMAC. Which ones your code uses decides the risk."
+  - id: npm-x509
+    functions: []
+    names: ["@peculiar/x509", pkijs, selfsigned]
+    category: signature
+    status: needs-review
+    note: "Makes or reads X.509 certificates. RSA and elliptic-curve certificate keys are quantum-vulnerable; which keys your code makes decides the risk."
+  - id: npm-openpgp
+    functions: []
+    names: [openpgp]
+    category: unknown
+    status: needs-review
+    note: "OpenPGP. Which keys it uses decides the risk; RSA and elliptic-curve keys are quantum-vulnerable."
+  - id: npm-post-quantum
+    functions: []
+    names: ["@noble/post-quantum", mlkem]
+    category: key-exchange
+    status: observed-resistant
+    note: "A post-quantum library (ML-KEM, and in @noble/post-quantum also ML-DSA and SLH-DSA)."

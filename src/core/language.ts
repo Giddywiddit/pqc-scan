@@ -17,6 +17,11 @@ export interface LanguageAdapter {
   alsoUsesRulesOf?: readonly string[];
   /** File extensions this adapter reads, with the leading dot. */
   extensions: readonly string[];
+  /**
+   * Optional: files this adapter reads by path rather than extension (`package-lock.json`, `sshd_config`), tested on
+   * the path relative to the scanned folder with `/` separators. A match here wins over another adapter's extension.
+   */
+  paths?: RegExp;
   /** Optional one-time async setup, such as loading a parser grammar. The core calls it before any scan. */
   load?(): Promise<void>;
   /** Report every crypto use in one file. `file` is the name to put in findings. */

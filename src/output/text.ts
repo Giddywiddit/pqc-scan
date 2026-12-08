@@ -38,14 +38,15 @@ export function printTable(findings: Finding[], known = 0, excluded?: Record<str
   console.log(''.padEnd(76, '-'));
   for (const item of findings) {
     const { word, colour } = LABELS[item.status];
-    const scope = item.scope && item.scope !== 'source' ? dim(` [${item.scope}]`) : '';
-    console.log(`${paint(word.padEnd(10), colour)}  ${(item.file.startsWith('tls://') ? item.file : `${item.file}:${item.line}`).padEnd(40)} ${item.algorithm ?? 'unknown algorithm'}${scope}`);
+    const what = item.package ? `${item.package.name}${item.algorithm ? ` (${item.algorithm})` : ''}` : item.algorithm ?? 'unknown algorithm';
+    const scopeTag = item.scope && item.scope !== 'source' && item.scope !== 'dependency' ? dim(` [${item.scope}]`) : '';
+    console.log(`${paint(word.padEnd(10), colour)}  ${(item.file.startsWith('tls://') ? item.file : `${item.file}:${item.line}`).padEnd(40)} ${what}${scopeTag}`);
     if (item.note) console.log(dim(`            ${item.note}`));
   }
   console.log(''.padEnd(76, '-'));
   const count = (status: Status) => findings.filter((item) => item.status === status).length;
   const inScope = (scope: string) => findings.filter((item) => item.scope === scope).length;
-  const elsewhere = [inScope('test') && `${inScope('test')} in tests`, inScope('vendored') && `${inScope('vendored')} in vendored code`].filter(Boolean);
+  const elsewhere = [inScope('test') && `${inScope('test')} in tests`, inScope('vendored') && `${inScope('vendored')} in vendored code`, inScope('dependency') && `${inScope('dependency')} in dependencies`].filter(Boolean);
   console.log(`${findings.length} finding(s): ${count('vulnerable')} vulnerable, ${count('needs-review')} needs review, ${count('unresolved')} unresolved, ${count('observed-resistant')} resistant.${elsewhere.length ? ` Of these, ${elsewhere.join(' and ')}.` : ''}\n`);
   if (count('vulnerable') > 0) console.log('Quantum risk found: the VULNERABLE items use cryptography a quantum computer could break. Plan their migration.');
   else if (count('needs-review') + count('unresolved') > 0) console.log('Review needed: some items need a human decision. This scan cannot prove readiness.');

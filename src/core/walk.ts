@@ -13,12 +13,14 @@ const readable = (path: string): boolean => {
 };
 
 /**
- * Source files under `target` (a file or a folder) whose extension is in `extensions`. A source file or folder that
- * cannot be read is added to `unreadable` instead, so the scan can report it rather than stop.
+ * Source files under `target` (a file or a folder) whose extension is in `extensions`, or that `wanted` accepts by
+ * path. A source file or folder that cannot be read is added to `unreadable` instead, so the scan can report it rather
+ * than stop.
  */
-export function sourceFiles(target: string, extensions: ReadonlySet<string>, unreadable: string[] = []): string[] {
+export function sourceFiles(target: string, extensions: ReadonlySet<string>, unreadable: string[] = [], wanted: (path: string) => boolean = () => false): string[] {
+  const read = (path: string) => extensions.has(extname(path)) || wanted(path);
   if (!statSync(target).isDirectory()) {
-    if (!extensions.has(extname(target))) return [];
+    if (!read(target)) return [];
     if (readable(target)) return [target];
     unreadable.push(target);
     return [];
@@ -40,7 +42,7 @@ export function sourceFiles(target: string, extensions: ReadonlySet<string>, unr
       if (entry.name === 'vendor' && existsSync(join(directory, 'go.mod'))) continue;
       const path = join(directory, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (entry.isFile() && extensions.has(extname(entry.name))) (readable(path) ? found : unreadable).push(path);
+      else if (entry.isFile() && read(path)) (readable(path) ? found : unreadable).push(path);
     }
   };
   walk(target);

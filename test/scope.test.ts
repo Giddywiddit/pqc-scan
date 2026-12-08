@@ -167,11 +167,11 @@ describe('scope in a scan', () => {
     expect(excluded.stdout).toContain('No recognised cryptography found');
   });
 
-  it('--exclude rejects anything but test and vendored', { timeout: 60_000 }, () => {
+  it('--exclude rejects anything but test, vendored and dependency', { timeout: 60_000 }, () => {
     for (const value of ['source', 'tests', '', ',']) {
       const result = cli(project(), '--exclude', value);
       expect(result.status).toBe(2);
-      expect(result.stderr).toContain('--exclude takes test, vendored or both');
+      expect(result.stderr).toContain('--exclude takes test, vendored, dependency or a list of them');
     }
   });
 

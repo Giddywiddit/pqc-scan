@@ -1,0 +1,39 @@
+# Go modules, as go.mod requires them. A /vN or .vN major-version suffix is ignored.
+module: [go]
+rules:
+  - id: gomod-x-crypto
+    functions: []
+    names: [golang.org/x/crypto]
+    category: unknown
+    status: needs-review
+    note: "Extra Go cryptography: SSH, NaCl, OpenPGP, Curve25519 and more, mostly quantum-vulnerable public-key code. The code scan shows which packages your own code imports."
+  - id: gomod-circl
+    functions: []
+    names: [github.com/cloudflare/circl]
+    category: unknown
+    status: needs-review
+    note: "Cloudflare's library of classical and post-quantum algorithms (ML-KEM, ML-DSA). Which ones your code uses decides the risk."
+  - id: gomod-elliptic-curves
+    functions: []
+    names: [filippo.io/edwards25519, github.com/decred/dcrd/dcrec/secp256k1, github.com/btcsuite/btcd/btcec]
+    category: signature
+    status: vulnerable
+    note: "An elliptic-curve library. A quantum computer could work out its private keys."
+  - id: gomod-jose
+    functions: []
+    names: [github.com/golang-jwt/jwt, github.com/dgrijalva/jwt-go, github.com/lestrrat-go/jwx, github.com/go-jose/go-jose, gopkg.in/square/go-jose]
+    category: signature
+    status: needs-review
+    note: "A JWT or JOSE library. RS*, PS* and ES* tokens use quantum-vulnerable signatures; HS* tokens use HMAC. Which ones your code uses decides the risk."
+  - id: gomod-openpgp
+    functions: []
+    names: [github.com/ProtonMail/go-crypto]
+    category: unknown
+    status: needs-review
+    note: "OpenPGP. Which keys it uses decides the risk; RSA and elliptic-curve keys are quantum-vulnerable."
+  - id: gomod-post-quantum
+    functions: []
+    names: [github.com/open-quantum-safe/liboqs-go, filippo.io/mlkem768]
+    category: key-exchange
+    status: observed-resistant
+    note: "A post-quantum library (ML-KEM, or the algorithms of liboqs)."
