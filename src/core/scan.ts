@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ESCAPING_REFERENCE_RULE_ID, UNRESOLVED_ALGORITHM_NOTE, finding } from './finding.ts';
 import type { LanguageAdapter } from './language.ts';
@@ -48,9 +48,17 @@ function includedFiles(root: string, planned: PlannedFile[], nameOf: (path: stri
   const added: PlannedFile[] = [];
   const queue = planned.filter((file) => file.adapter.includes);
   const inside = (path: string) => !relative(root, path).startsWith('..') && !isAbsolute(relative(root, path));
+  // Symbolic links are not followed, as the folder walk does not follow them: one could point outside the scanned folder.
+  const isFile = (path: string) => {
+    try {
+      return lstatSync(path).isFile();
+    } catch {
+      return false;
+    }
+  };
   const expand = (path: string): string[] => {
     const name = basename(path);
-    if (!name.includes('*')) return existsSync(path) && statSync(path).isFile() ? [path] : [];
+    if (!name.includes('*')) return isFile(path) ? [path] : [];
     const pattern = new RegExp(`^${name.split('*').map(escape).join('[^/]*')}$`);
     try {
       return readdirSync(dirname(path), { withFileTypes: true }).filter((entry) => entry.isFile() && pattern.test(entry.name)).map((entry) => join(dirname(path), entry.name)).sort();
@@ -149,12 +157,12 @@ function importedByProduction(files: ScannedFile[], scopes: Map<string, string>,
     if (!own.some((item) => candidate(item) && item.findings.length > 0)) continue;
     const byPath = new Map(own.map((item) => [item.path, item] as const));
     const known = new Set(byPath.keys());
-    const queue = own.filter((item) => scopes.get(item.name) === 'source');
+    const queue = own.filter((item) => scopes.get(item.name) === 'source' && !item.findings.some((finding) => finding.ruleId === 'file-too-large'));
     while (queue.length > 0) {
       const item = queue.pop()!;
       for (const { specifier } of adapter.localImports(item.text || readFileSync(item.path, 'utf8'), item.name)) {
         const target = byPath.get(adapter.resolveImport(item.path, specifier, known) ?? '');
-        if (!target || !candidate(target) || promoted.has(target.name)) continue;
+        if (!target || !candidate(target) || promoted.has(target.name) || target.findings.some((finding) => finding.ruleId === 'file-too-large')) continue;
         promoted.add(target.name);
         queue.push(target);
       }

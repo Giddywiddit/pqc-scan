@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,6 +80,14 @@ describe('nginx and Apache includes', () => {
     const outside = tree({ 'secret.conf': 'ssl_ecdh_curve X25519;\n' });
     const dir = tree({ 'a.conf': `include ${join(outside, 'secret.conf')};\ninclude ../${outside.split('/').pop()}/secret.conf;\ninclude loop;\n`, loop: 'include a.conf;\ninclude loop;\n' });
     expect(planScan(dir).files.map((file) => file.name).sort()).toEqual(['a.conf', 'loop']);
+  });
+
+  it('does not follow an include through a symbolic link, as the folder walk does not', () => {
+    const outside = tree({ 'secret': 'ssl_ecdh_curve X25519;\n' });
+    const dir = tree({ 'nginx.conf': 'include snippets/link;\n' });
+    mkdirSync(join(dir, 'snippets'));
+    symlinkSync(join(outside, 'secret'), join(dir, 'snippets', 'link'));
+    expect(planScan(dir).files.map((file) => file.name)).toEqual(['nginx.conf']);
   });
 
   it('reads site files in sites-available/ and conf.d/ without an extension', () => {
