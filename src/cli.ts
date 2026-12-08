@@ -9,6 +9,7 @@ import { loadLanguages } from './core/scan.ts';
 import { readScopeConfig } from './core/scope.ts';
 import { SCOPES } from './core/types.ts';
 import { canOfferHybrid, type Endpoint, parseEndpoint, probeTls } from './live/tls.ts';
+import { readTlsLog } from './live/logs.ts';
 import { fingerprints, readBaseline, toBaseline } from './output/baseline.ts';
 import { toCbom } from './output/cbom.ts';
 import { toReport } from './output/json.ts';
@@ -18,17 +19,18 @@ import { MASCOT_BANNER, printTable } from './output/text.ts';
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   strict: false,
-  options: { json: { type: 'boolean' }, quiet: { type: 'boolean', short: 'q' }, 'no-banner': { type: 'boolean' }, cache: { type: 'string' }, 'max-file-size': { type: 'string' }, sarif: { type: 'string' }, cbom: { type: 'string' }, baseline: { type: 'string' }, 'write-baseline': { type: 'string' }, exclude: { type: 'string' }, tls: { type: 'string', multiple: true } },
+  options: { json: { type: 'boolean' }, quiet: { type: 'boolean', short: 'q' }, 'no-banner': { type: 'boolean' }, cache: { type: 'string' }, 'max-file-size': { type: 'string' }, sarif: { type: 'string' }, cbom: { type: 'string' }, baseline: { type: 'string' }, 'write-baseline': { type: 'string' }, exclude: { type: 'string' }, tls: { type: 'string', multiple: true }, 'tls-log': { type: 'string', multiple: true } },
 });
 const json = values.json === true;
 const quiet = values.quiet === true || values['no-banner'] === true;
 const target = positionals[0];
 const tlsTargets = (values.tls ?? []) as (string | boolean)[];
+const tlsLogs = (values['tls-log'] ?? []) as (string | boolean)[];
 const showBanner = !json && !quiet;
 
-if (!target && tlsTargets.length === 0) {
+if (!target && tlsTargets.length === 0 && tlsLogs.length === 0) {
   if (showBanner) console.log(MASCOT_BANNER);
-  console.error('Usage: pqc-scan [<path>] [--tls <host[:port]|smtp://host|postgres://host|...>]... [--json] [--quiet] [--sarif <file>] [--cbom <file>] [--baseline <file>] [--write-baseline <file>] [--cache <file>] [--max-file-size <MB>] [--exclude test,vendored,dependency]');
+  console.error('Usage: pqc-scan [<path>] [--tls <host[:port]|smtp://host|postgres://host|...>]... [--tls-log <access.log>]... [--json] [--quiet] [--sarif <file>] [--cbom <file>] [--baseline <file>] [--write-baseline <file>] [--cache <file>] [--max-file-size <MB>] [--exclude test,vendored,dependency]');
   process.exit(2);
 }
 
@@ -75,6 +77,16 @@ try {
 } catch (error) {
   console.error(`pqc-scan: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(2);
+}
+for (const log of tlsLogs) {
+  if (typeof log !== 'string') {
+    console.error('pqc-scan: --tls-log needs a log file, for example --tls-log /var/log/nginx/access.log');
+    process.exit(2);
+  }
+  if (!existsSync(log) || !statSync(log).isFile()) {
+    console.error(`pqc-scan: --tls-log ${log}: no such file.`);
+    process.exit(2);
+  }
 }
 if (endpoints.length > 0 && !canOfferHybrid()) {
   console.error(`pqc-scan: --tls needs a Node.js built with OpenSSL 3.5 or later to offer hybrid key exchange; this one has OpenSSL ${process.versions.openssl}. Update Node.js.`);
@@ -126,7 +138,10 @@ try {
 }
 const rules = loadRules();
 const scanned = path ? await scanInParallel(path, rules, { cache, maxFileBytes: maxFileSize === undefined ? undefined : maxFileSize * 1024 * 1024 }) : [];
-const live = (await Promise.all(endpoints.map((endpoint) => probeTls(endpoint, rules)))).flat();
+const live = [
+  ...(await Promise.all(endpoints.map((endpoint) => probeTls(endpoint, rules)))).flat(),
+  ...(await Promise.all((tlsLogs as string[]).map((log) => readTlsLog(log, rules)))).flat(),
+];
 const findings = [...scanned.filter((item) => !excluded.has(item.scope!)), ...live];
 // How many findings --exclude left out, per scope, so nothing disappears without a count.
 const left = excluded.size > 0 ? Object.fromEntries([...excluded].sort().map((scope) => [scope, scanned.filter((item) => item.scope === scope).length])) : undefined;

@@ -49,6 +49,7 @@ Each finding is one of:
 | `--cbom <file>` | A CycloneDX 1.7 cryptography bill of materials. |
 | `--write-baseline <file>`, `--baseline <file>` | Accepts the current findings, so CI fails only on new ones. |
 | `--tls <server>` | Also checks a live server, such as `example.com`, `example.com:8443` or `smtp://mail.example.com`; repeat for more ([below](#live-servers-and-config-files)). SARIF leaves these out, since code scanning alerts must point at a file. |
+| `--tls-log <file>` | Counts the key exchange real clients used, from a TLS server's access log; repeat for more ([below](#what-real-clients-use)). |
 | `--exclude test,vendored,dependency` | Leaves findings in test code, vendored code, dependencies or any mix out of every output and the exit status, and says how many it left out. |
 
 The exit status is 1 when anything is vulnerable, needs review or is unresolved. There is a [GitHub Action](docs/github-action.md).
@@ -111,7 +112,29 @@ VULNERABLE  tls://example.com:443                    ECDSA-P-256
 
 Configuration is read like source: the TLS key-exchange groups set for nginx, Apache, HAProxy, OpenSSL, Kubernetes ingress-nginx, Envoy, Traefik, Caddy and Java ([details](rules/tls/README.md)), following nginx and Apache includes, and the SSH key exchange in `sshd_config` and `ssh_config` ([details](rules/ssh/README.md)).
 
-What this still does not see: what other clients negotiate (a handshake describes only this client's connection), TLS terminated somewhere `--tls` cannot reach, and settings outside the files read. To count what real clients negotiate, measure at the TLS terminator.
+What this still does not see: TLS terminated somewhere `--tls` cannot reach, cloud load balancers configured by named policy, and settings outside the files read.
+
+### What real clients use
+
+A handshake from pqc-scan describes only its own connection. To see what your users' clients negotiate, log it at the TLS terminator and count it:
+
+```nginx
+log_format pq '$remote_addr [$time_local] "$request" $status $ssl_protocol $ssl_curve';
+access_log /var/log/nginx/pq.log pq;
+```
+
+```sh
+npx pqc-scan --tls-log /var/log/nginx/pq.log
+```
+
+```
+RESISTANT   log:///var/log/nginx/pq.log              X25519MLKEM768
+            3 of 6 TLS request(s) (50%) used this. Hybrid: stays secure if either ML-KEM-768 or X25519 holds.
+VULNERABLE  log:///var/log/nginx/pq.log              X25519
+            2 of 6 TLS request(s) (33.3%) used this. Those clients did not use post-quantum key exchange: ...
+```
+
+Any log with the negotiated group as a field of its own works: nginx's text or JSON logs, key=value logs, and `.gz` files. Groups logged as a code (`0x11ec`, as older nginx and OpenSSL write unnamed groups) are named. The counts are of requests, not connections: a connection that carries ten requests counts ten times. A line that names two groups (for example with `$ssl_curves`, the groups a client offered, logged as separate fields) is not counted and is reported.
 
 ## Languages
 

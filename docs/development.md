@@ -13,6 +13,7 @@ npm run typecheck   # check the TypeScript code for type errors
 - `rules/<name>/`: the rules for that language, one YAML file per library, and a `README.md` describing what is covered.
 - `src/languages/deps/`: reads lockfiles (`package-lock.json`, `go.mod`, `Cargo.lock` and others) and reports the cryptography libraries `rules/deps/` names. It is chosen by file name (`paths` in the adapter), not extension.
 - `src/live/tls.ts`: the `--tls` check of a running server; `src/live/starttls.ts` asks plain-text servers (SMTP, IMAP, POP3, FTP, PostgreSQL, LDAP, XMPP) to switch to TLS first. It reads the key-exchange groups from `rules/tls/`, like the config-file adapter in `src/languages/tls/`.
+- `src/live/logs.ts`: `--tls-log`, which counts the key exchange named in a TLS server's access log.
 - `src/output/`: the text and `--json` output. The JSON format is described by `schema/report-v1.schema.json`.
 
 ## Adding a library
@@ -46,6 +47,7 @@ The tests fail if a `rules/<name>/` folder has no adapter, an adapter has no rul
 - `test/config.test.ts`: config formats without comments (JSON), choosing a reader by path, and following includes.
 - `test/deps.test.ts`: lockfile readers, direct and transitive dependencies, and libraries in the CBOM.
 - `test/starttls.test.ts`: `--tls` against local plain-text servers of each protocol that switch to TLS when asked.
+- `test/tls-log.test.ts`: `--tls-log` on nginx, JSON, key=value and gzip logs.
 - `test/tls-probe.test.ts`: `--tls` against local TLS servers (certificates in `test/certs/`) with different key-exchange groups.
 - `test/integration.test.ts`: runs the command-line tool on whole folders, checking exit codes, output and errors.
 - `test/docs.test.ts`: every language and rule file is documented.

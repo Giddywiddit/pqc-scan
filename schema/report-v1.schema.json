@@ -48,7 +48,7 @@
       "required": ["ruleId", "file", "line", "algorithm", "category", "status", "trace"],
       "properties": {
         "ruleId": { "type": "string", "description": "Which rule produced this finding." },
-        "file": { "type": "string", "description": "Path relative to the scanned folder (or the file name for a single file), or tls://host:port for a live server checked with --tls (smtp://, imap://, pop3://, ftp://, postgres://, ldap:// or xmpp:// when it was asked to switch to TLS)." },
+        "file": { "type": "string", "description": "Path relative to the scanned folder (or the file name for a single file), or tls://host:port for a live server checked with --tls (smtp://, imap://, pop3://, ftp://, postgres://, ldap:// or xmpp:// when it was asked to switch to TLS), or log://<path> for an access log counted with --tls-log." },
         "line": { "type": "integer", "minimum": 1 },
         "algorithm": { "type": ["string", "null"], "description": "The algorithm found, or null when it could not be determined." },
         "category": { "enum": ["keygen", "key-exchange", "encryption", "signature", "symmetric", "hash", "random", "unknown"] },

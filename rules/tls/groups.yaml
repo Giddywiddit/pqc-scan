@@ -43,7 +43,7 @@ rules:
     status: observed-resistant
   - id: tls-kyber-draft
     functions: []
-    names: [X25519Kyber768Draft00, X25519Kyber768, P256Kyber768Draft00]
+    names: [X25519Kyber768Draft00, X25519Kyber768, P256Kyber768Draft00, SecP256r1Kyber768Draft00]
     category: key-exchange
     algorithm: Kyber
     status: needs-review
