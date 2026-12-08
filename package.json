@@ -1,6 +1,6 @@
 {
   "name": "pqc-scan",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Conservative post-quantum cryptography inventory for JavaScript, TypeScript, C, C++, Rust, Go and Python",
   "type": "module",
   "license": "Apache-2.0",
