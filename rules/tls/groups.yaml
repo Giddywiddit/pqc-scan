@@ -1,0 +1,104 @@
+# TLS key-exchange groups, as server configuration files and live handshakes name them. Names match without regard
+# to case; each group lists the spellings OpenSSL, nginx, Apache and HAProxy accept.
+module: [tls]
+rules:
+  - id: tls-x25519mlkem768
+    functions: []
+    names: [X25519MLKEM768]
+    category: key-exchange
+    algorithm: X25519MLKEM768
+    status: observed-resistant
+    note: "Hybrid: stays secure if either ML-KEM-768 or X25519 holds."
+  - id: tls-secp256r1mlkem768
+    functions: []
+    names: [SecP256r1MLKEM768]
+    category: key-exchange
+    algorithm: SecP256r1MLKEM768
+    status: observed-resistant
+    note: "Hybrid: stays secure if either ML-KEM-768 or P-256 holds."
+  - id: tls-secp384r1mlkem1024
+    functions: []
+    names: [SecP384r1MLKEM1024]
+    category: key-exchange
+    algorithm: SecP384r1MLKEM1024
+    status: observed-resistant
+    note: "Hybrid: stays secure if either ML-KEM-1024 or P-384 holds."
+  - id: tls-mlkem512
+    functions: []
+    names: [MLKEM512]
+    category: key-exchange
+    algorithm: ML-KEM-512
+    status: observed-resistant
+  - id: tls-mlkem768
+    functions: []
+    names: [MLKEM768]
+    category: key-exchange
+    algorithm: ML-KEM-768
+    status: observed-resistant
+  - id: tls-mlkem1024
+    functions: []
+    names: [MLKEM1024]
+    category: key-exchange
+    algorithm: ML-KEM-1024
+    status: observed-resistant
+  - id: tls-kyber-draft
+    functions: []
+    names: [X25519Kyber768Draft00, X25519Kyber768, P256Kyber768Draft00]
+    category: key-exchange
+    algorithm: Kyber
+    status: needs-review
+    note: "Pre-standard Kyber hybrid, which browsers no longer offer. It is believed to resist quantum computers, but the standard is X25519MLKEM768; switch to it."
+  - id: tls-x25519
+    functions: []
+    names: [X25519]
+    category: key-exchange
+    algorithm: X25519
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer X25519MLKEM768."
+  - id: tls-x448
+    functions: []
+    names: [X448]
+    category: key-exchange
+    algorithm: X448
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer X25519MLKEM768."
+  - id: tls-p256
+    functions: []
+    names: [P-256, prime256v1, secp256r1]
+    category: key-exchange
+    algorithm: ECDH-P-256
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer SecP256r1MLKEM768 or X25519MLKEM768."
+  - id: tls-p384
+    functions: []
+    names: [P-384, secp384r1]
+    category: key-exchange
+    algorithm: ECDH-P-384
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer SecP384r1MLKEM1024 or X25519MLKEM768."
+  - id: tls-p521
+    functions: []
+    names: [P-521, secp521r1]
+    category: key-exchange
+    algorithm: ECDH-P-521
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer SecP384r1MLKEM1024 or X25519MLKEM768."
+  - id: tls-ecdh-other
+    functions: []
+    names: [secp256k1, brainpoolP256r1, brainpoolP384r1, brainpoolP512r1, brainpoolP256r1tls13, brainpoolP384r1tls13, brainpoolP512r1tls13]
+    category: key-exchange
+    algorithm: ECDH
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer X25519MLKEM768."
+  - id: tls-ffdhe
+    functions: []
+    names: [ffdhe2048, ffdhe3072, ffdhe4096, ffdhe6144, ffdhe8192]
+    category: key-exchange
+    algorithm: DH
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer X25519MLKEM768."
+  - id: tls-default-groups
+    functions: []
+    names: [DEFAULT, auto]
+    category: key-exchange
+    note: "Uses the TLS library's default groups. OpenSSL 3.5 and later offer X25519MLKEM768 first; earlier versions offer only classical groups. Check the OpenSSL version, or probe the server with --tls."

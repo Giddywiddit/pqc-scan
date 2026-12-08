@@ -1,0 +1,114 @@
+import { isIP } from 'node:net';
+import tls from 'node:tls';
+import { finding } from '../core/finding.ts';
+import type { Finding, ModuleRules } from '../core/types.ts';
+import { groupTable } from '../languages/tls/adapter.ts';
+
+// A live check of one TLS server: what it negotiates when offered hybrid post-quantum key exchange, whether it still
+// accepts clients that offer only classical key exchange, and its certificate key. Source and config scans say what
+// the code asks for; this says what the running server does, as seen by this client.
+
+export interface Endpoint { host: string; port: number }
+
+/** `host`, `host:port`, `[::1]:8443` or `https://host/path`. The port defaults to 443. */
+export function parseEndpoint(input: string): Endpoint {
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : `tls://${input}`);
+  } catch {
+    throw new Error(`--tls ${input}: not a host name, host:port or URL.`);
+  }
+  if (!url.hostname) throw new Error(`--tls ${input}: no host name.`);
+  return { host: url.hostname.replace(/^\[|\]$/g, ''), port: url.port ? Number(url.port) : 443 };
+}
+
+/** How an endpoint is named in findings, as the `file`. */
+export const endpointName = ({ host, port }: Endpoint) => `tls://${host.includes(':') ? `[${host}]` : host}:${port}`;
+
+// Groups offered: hybrid first, as browsers do, then the common classical ones so any TLS 1.3 server can answer.
+const HYBRID_OFFER = 'X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:X25519:P-256:P-384';
+const CLASSICAL_OFFER = 'X25519:P-256:P-384:P-521';
+
+/** Whether this Node.js can offer hybrid key exchange: it needs OpenSSL 3.5 or later. */
+export function canOfferHybrid(): boolean {
+  try {
+    tls.createSecureContext({ ecdhCurve: 'X25519MLKEM768' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface Handshake { group: string; protocol: string; key?: import('node:crypto').KeyObject }
+
+function handshake(endpoint: Endpoint, groups: string, timeoutMs: number): Promise<Handshake> {
+  return new Promise((resolve, reject) => {
+    // The certificate is read, not trusted: an inventory must also cover internal servers with private CAs.
+    const socket = tls.connect({ host: endpoint.host, port: endpoint.port, servername: isIP(endpoint.host) ? undefined : endpoint.host, ecdhCurve: groups, rejectUnauthorized: false, minVersion: 'TLSv1.2' });
+    socket.setTimeout(timeoutMs, () => socket.destroy(new Error(`no answer within ${timeoutMs / 1000} s`)));
+    socket.once('secureConnect', () => {
+      const info = socket.getEphemeralKeyInfo() as { name?: string };
+      resolve({ group: info.name ?? '', protocol: socket.getProtocol() ?? '', key: socket.getPeerX509Certificate()?.publicKey });
+      socket.end();
+    });
+    socket.on('error', reject);
+  });
+}
+
+/** A connection error in a few words. Connecting to `localhost` tries IPv6 and IPv4, giving an AggregateError with no message. */
+function reason(error: unknown): string {
+  const first = error instanceof AggregateError ? error.errors[0] : error;
+  const { code, message } = (first ?? {}) as { code?: string; message?: string };
+  return code ?? message ?? String(error);
+}
+
+const OPENSSL_CURVES: Record<string, string> = { prime256v1: 'P-256', secp384r1: 'P-384', secp521r1: 'P-521' };
+
+/** The certificate's key as the rules name algorithms (`RSA`, `ECDSA-P-256`, `Ed25519`, `ML-DSA-65`). */
+function certificateAlgorithm(key: import('node:crypto').KeyObject): { algorithm: string; detail: string; resistant: boolean } {
+  const type = key.asymmetricKeyType ?? 'unknown';
+  const details = key.asymmetricKeyDetails ?? {};
+  if (type === 'rsa' || type === 'rsa-pss') return { algorithm: type === 'rsa' ? 'RSA' : 'RSA-PSS', detail: `${details.modulusLength}-bit`, resistant: false };
+  if (type === 'ec') return { algorithm: `ECDSA-${OPENSSL_CURVES[details.namedCurve!] ?? details.namedCurve}`, detail: '', resistant: false };
+  if (type === 'ed25519' || type === 'ed448') return { algorithm: type === 'ed25519' ? 'Ed25519' : 'Ed448', detail: '', resistant: false };
+  if (type.startsWith('ml-dsa')) return { algorithm: type.toUpperCase(), detail: '', resistant: true };
+  return { algorithm: type, detail: '', resistant: false };
+}
+
+/** The findings for one server, all with `file` set to `tls://host:port` and line 1. */
+export async function probeTls(endpoint: Endpoint, rules: ModuleRules[], timeoutMs = 10_000): Promise<Finding[]> {
+  const name = endpointName(endpoint);
+  const table = groupTable(rules.filter((group) => group.language === 'tls'));
+  let offered: Handshake;
+  try {
+    offered = await handshake(endpoint, HYBRID_OFFER, timeoutMs);
+  } catch (error) {
+    return [finding(name, 1, 'tls-handshake-failed', 'key-exchange', null, 'unresolved', `Could not complete a TLS handshake (${reason(error)}). Check the host and port, and that it speaks TLS 1.2 or later.`)];
+  }
+  const findings: Finding[] = [];
+  const rule = table.get(offered.group.toLowerCase());
+  if (!rule) {
+    findings.push(finding(name, 1, 'tls-handshake-group', 'key-exchange', null, 'unresolved', `Negotiated the key-exchange group "${offered.group}" over ${offered.protocol}, which pqc-scan does not know. Check it by hand.`));
+  } else if (rule.status === 'observed-resistant') {
+    findings.push(finding(name, 1, rule.id, 'key-exchange', rule.algorithm ?? null, 'observed-resistant', `Negotiated over ${offered.protocol} by this client, which offered hybrid first. ${rule.note ?? ''}`.trim()));
+    // A server that prefers hybrid may still accept clients that cannot offer it; their traffic is not protected.
+    try {
+      const classical = await handshake(endpoint, CLASSICAL_OFFER, timeoutMs);
+      const fallback = table.get(classical.group.toLowerCase());
+      findings.push(finding(name, 1, 'tls-classical-accepted', 'key-exchange', fallback?.algorithm ?? classical.group, 'needs-review',
+        `A client offering only classical key exchange still connects, with ${classical.group}. Traffic from clients without hybrid support could be decrypted later by a quantum computer. Require hybrid key exchange once those clients no longer need to connect.`));
+    } catch {
+      // Refused: the server requires hybrid key exchange. Nothing more to report.
+    }
+  } else {
+    const why = offered.protocol === 'TLSv1.2' ? 'The server only spoke TLS 1.2, which has no hybrid key exchange.' : 'The server does not support hybrid key exchange, or prefers classical.';
+    findings.push(finding(name, 1, rule.id, 'key-exchange', rule.algorithm ?? null, rule.status ?? 'unresolved', `Negotiated over ${offered.protocol}, although this client offered X25519MLKEM768 first. ${why} Recorded traffic could be decrypted later by a quantum computer.`));
+  }
+  if (offered.key) {
+    const { algorithm, detail, resistant } = certificateAlgorithm(offered.key);
+    findings.push(finding(name, 1, 'tls-certificate-key', 'signature', algorithm, resistant ? 'observed-resistant' : 'vulnerable', resistant
+      ? 'The server certificate uses a post-quantum signature.'
+      : `The server certificate key${detail ? ` (${detail})` : ''}. A quantum computer could forge signatures with it. Unlike key exchange, recorded traffic is not at risk: it matters once a quantum computer exists, so plan it after key exchange.`));
+  }
+  return findings;
+}

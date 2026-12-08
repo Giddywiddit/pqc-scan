@@ -42,13 +42,13 @@
       "required": ["ruleId", "file", "line", "algorithm", "category", "status", "trace"],
       "properties": {
         "ruleId": { "type": "string", "description": "Which rule produced this finding." },
-        "file": { "type": "string", "description": "Path relative to the scanned folder (or the file name for a single file)." },
+        "file": { "type": "string", "description": "Path relative to the scanned folder (or the file name for a single file), or tls://host:port for a live server checked with --tls." },
         "line": { "type": "integer", "minimum": 1 },
         "algorithm": { "type": ["string", "null"], "description": "The algorithm found, or null when it could not be determined." },
         "category": { "enum": ["keygen", "key-exchange", "encryption", "signature", "symmetric", "hash", "random", "unknown"] },
         "status": { "enum": ["vulnerable", "observed-resistant", "needs-review", "unresolved"] },
         "note": { "type": "string", "description": "A plain-language explanation." },
-        "scope": { "enum": ["source", "test", "vendored"], "description": "Whether the file is the project's own source, test code, or a copied third-party library, judged from its path. Absent in reports from version 0.1.3 and earlier." },
+        "scope": { "enum": ["source", "test", "vendored"], "description": "Whether the file is the project's own source, test code, or a copied third-party library, judged from its path. Absent for live servers (--tls), and in reports from version 0.1.3 and earlier." },
         "trace": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["note"], "properties": { "note": { "type": "string" } } } }
       }
     }

@@ -48,6 +48,7 @@ Each finding is one of:
 | `--sarif <file>` | SARIF for GitHub code scanning. |
 | `--cbom <file>` | A CycloneDX 1.7 cryptography bill of materials. |
 | `--write-baseline <file>`, `--baseline <file>` | Accepts the current findings, so CI fails only on new ones. |
+| `--tls <host[:port]>` | Also checks a live server; repeat for more ([below](#live-servers-and-config-files)). SARIF leaves these out, since code scanning alerts must point at a file. |
 | `--exclude test,vendored` | Leaves findings in test code, vendored code or both out of every output and the exit status. |
 
 The exit status is 1 when anything is vulnerable, needs review or is unresolved. There is a [GitHub Action](docs/github-action.md).
@@ -64,9 +65,26 @@ Every finding has a scope, judged from its path inside the scanned folder:
 
 Vendored wins over test, so a copied library's own tests count as vendored. The text output marks `[test]` and `[vendored]` findings, and `--json`, SARIF and the CBOM carry the scope. `node_modules`, a Go module's `vendor/` and a Rust project's `target/` are not scanned at all. A test written inside a source file, such as a Rust `#[cfg(test)]` module, counts as source.
 
-## What it does not see
+## Live servers and config files
 
-pqc-scan reads source code only. It does not see the algorithms a running system actually negotiates, TLS that a load balancer or proxy terminates, or algorithms chosen in configuration files. Pair it with an inventory of live traffic before treating the CBOM as complete.
+Code says what a program asks for; a running server decides what is negotiated. pqc-scan checks both.
+
+```sh
+npx pqc-scan . --tls example.com --tls internal.example:8443
+```
+
+`--tls` connects to each server twice. The first handshake offers hybrid post-quantum key exchange (X25519MLKEM768) first, as current browsers do, and reports what the server chose. If it chose hybrid, a second handshake offers only classical groups, to see whether clients without hybrid support still get in. It also reports the certificate's key. Each finding names the server as `tls://host:port`. It needs a Node.js built with OpenSSL 3.5 or later.
+
+```
+RESISTANT   tls://example.com:443                    X25519MLKEM768
+REVIEW      tls://example.com:443                    X25519
+            A client offering only classical key exchange still connects, with X25519. ...
+VULNERABLE  tls://example.com:443                    ECDSA-P-256
+```
+
+Server configuration files are read like source: the key-exchange groups set in nginx, Apache, HAProxy and OpenSSL config ([details](rules/tls/README.md)).
+
+What this still does not see: what other clients negotiate (a handshake describes only this client's connection), TLS terminated somewhere `--tls` cannot reach, and settings outside the files read. To count what real clients negotiate, measure at the TLS terminator.
 
 ## Languages
 
@@ -78,3 +96,4 @@ pqc-scan reads source code only. It does not see the algorithms a running system
 | [Rust](rules/rust/README.md) | RustCrypto, ring, aws-lc-rs, openssl, rustls, jsonwebtoken |
 | [Go](rules/go/README.md) | Standard library, golang.org/x/crypto, CIRCL, golang-jwt |
 | [Python](rules/python/README.md) | cryptography, PyJWT, PyCryptodome, ecdsa, hashlib, Paramiko, PyNaCl |
+| [TLS configuration](rules/tls/README.md) | Key-exchange groups set in nginx, Apache, HAProxy and OpenSSL config files |

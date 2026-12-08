@@ -36,7 +36,7 @@ export function printTable(findings: Finding[], known = 0): void {
   for (const item of findings) {
     const { word, colour } = LABELS[item.status];
     const scope = item.scope && item.scope !== 'source' ? dim(` [${item.scope}]`) : '';
-    console.log(`${paint(word.padEnd(10), colour)}  ${`${item.file}:${item.line}`.padEnd(40)} ${item.algorithm ?? 'unknown algorithm'}${scope}`);
+    console.log(`${paint(word.padEnd(10), colour)}  ${(item.file.startsWith('tls://') ? item.file : `${item.file}:${item.line}`).padEnd(40)} ${item.algorithm ?? 'unknown algorithm'}${scope}`);
     if (item.note) console.log(dim(`            ${item.note}`));
   }
   console.log(''.padEnd(76, '-'));

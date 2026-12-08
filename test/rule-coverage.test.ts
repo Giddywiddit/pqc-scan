@@ -55,6 +55,7 @@ const declareIn: Record<string, (module: string, name: string) => string> = {
   cpp: (module, type) => `void f() { ${module}::${type} x; }`,
   rust: (_module, name) => `fn f() { let _ = ${name}::new(); }`,
   go: (_module, name) => `package p\nimport m ${quote(goPath(name))}\nvar _ = m.${goPath(name) === name ? 'Anything' : name.slice(goPath(name).length + 1)}`,
+  tls: (_module, name) => `ssl_ecdh_curve ${name};`,
 };
 // Each rule is exercised in every language that reads its folder (C rules in C and in C++ files).
 for (const group of groups) for (const adapter of languages.filter((item) => [item.id, ...(item.alsoUsesRulesOf ?? [])].includes(group.language))) {
@@ -83,7 +84,7 @@ describe('rule files', () => {
   it('generates a non-trivial number of cases for every language with rules', () => {
     expect(cases.length).toBeGreaterThan(200);
     for (const language of new Set(groups.map((group) => group.language))) {
-      const minimum = language === 'python' ? 10 : 50;
+      const minimum = language === 'python' || language === 'tls' ? 10 : 50;
       expect(cases.filter((item) => item.language === language).length, language).toBeGreaterThan(minimum);
     }
   });
