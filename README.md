@@ -8,7 +8,7 @@
            Flags the cryptography a quantum computer could break
 ```
 
-pqc-scan reads your source code, lists where it uses cryptography, and flags each use a quantum computer could break.
+pqc-scan reads your source code, server configuration and lockfiles, lists the cryptography they use, and flags each use a quantum computer could break. It can also check what live servers negotiate, and count what real clients used from server logs.
 
 A cryptanalytically relevant quantum computer (CRQC), one able to attack real cryptographic systems, would break RSA and elliptic-curve cryptography, which protect most signatures and encrypted connections today. None exists yet; a 2025 estimate is that one with fewer than a million noisy qubits could break 2048-bit RSA in under a week ([Gidney](https://arxiv.org/abs/2505.15917)). Two reasons to act before then, both set out in [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final):
 
@@ -56,7 +56,7 @@ The exit status is 1 when anything is vulnerable, needs review or is unresolved.
 
 ## Test and vendored code
 
-Every finding has a scope: `source`, `test` or `vendored`. It is judged in this order:
+Every finding in a file has a scope: `source`, `test` or `vendored` (and `dependency` for libraries in lockfiles, [below](#dependencies)). It is judged in this order:
 
 1. **`.pqc-scan.json`** in the scanned folder, if present. Paths are gitignore-style patterns; `source` is checked first, so it can take back a folder inside a wider pattern.
 
