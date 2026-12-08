@@ -221,7 +221,8 @@ function tableFor(rules: ModuleRules[]): Map<string, Rule> {
 function scanSource(text: string, file: string, rules: ModuleRules[]): Finding[] {
   let found: ReturnType<typeof readDependencies>;
   try {
-    found = readDependencies(text, file);
+    // Windows line endings (a checkout with core.autocrlf) would otherwise end every value in \r.
+    found = readDependencies(text.replace(/\r\n?/g, '\n'), file);
   } catch (error) {
     return [{ ...finding(file, 1, 'dependency-file-unreadable', 'unknown', null, 'unresolved', `Could not read this dependency file (${error instanceof Error ? error.message : String(error)}); its cryptography libraries are not listed. Check it by hand.`), scope: 'dependency' }];
   }

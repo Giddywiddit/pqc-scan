@@ -98,7 +98,8 @@ export const tls: LanguageAdapter = {
   },
   scanSource(text: string, file: string, rules: ModuleRules[]): Finding[] {
     const table = groupTable(rules);
-    const lines = text.split('\n');
+    // Windows line endings (a checkout with core.autocrlf) would otherwise end every value in \r.
+    const lines = text.split(/\r?\n/);
     return lines.flatMap((line, index) => {
       for (const directive of DIRECTIVES) {
         const match = directive.exec(line);

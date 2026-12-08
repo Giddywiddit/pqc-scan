@@ -10,7 +10,7 @@ const APPENDED_NOTE = "A classical method added to OpenSSH's default list. From 
 
 function scanSource(text: string, file: string, rules: ModuleRules[]): Finding[] {
   const table = groupTable(rules);
-  return text.split('\n').flatMap((line, index) => {
+  return text.split(/\r?\n/).flatMap((line, index) => {
     const match = KEX.exec(line.replace(/\s+#.*$/, ''));
     if (!match) return [];
     const value = match[1];

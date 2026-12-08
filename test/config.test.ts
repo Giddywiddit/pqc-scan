@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadRules } from '../src/core/rules.ts';
 import { adapterFor, loadLanguages, planScan, rulesByAdapter, scan } from '../src/core/scan.ts';
@@ -84,5 +85,19 @@ describe('nginx and Apache includes', () => {
   it('reads site files in sites-available/ and conf.d/ without an extension', () => {
     const dir = tree({ 'sites-available/example.com': 'server {\n  ssl_ecdh_curve prime256v1;\n}\n', 'conf.d/default': 'ssl_ecdh_curve X25519MLKEM768;\n' });
     expect(scan(dir, loadRules()).map((item) => `${item.file} ${item.algorithm}`)).toEqual(['conf.d/default X25519MLKEM768', 'sites-available/example.com ECDH-P-256']);
+  });
+});
+
+describe('Windows line endings', () => {
+  // A Windows checkout with core.autocrlf turns every \n into \r\n; config and lockfile readers must not care.
+  const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
+  const all = rulesByAdapter(loadRules());
+  it.each(['deps', 'ssh', 'tls'].flatMap((folder) => readdirSync(join(fixtures, folder)).map((file) => [folder, file] as const)))('%s/%s', (folder, file) => {
+    const adapter = adapterFor(file)!;
+    const text = readFileSync(join(fixtures, folder, file), 'utf8');
+    const run = (input: string) => adapter.scanSource(input, file, all.get(adapter)!).map((item) => `${item.line} ${item.algorithm} ${item.status}`);
+    const expected = run(text);
+    expect(expected.length).toBeGreaterThan(file === 'chart-values.yaml' ? -1 : 0);
+    expect(run(text.replace(/\n/g, '\r\n'))).toEqual(expected);
   });
 });
