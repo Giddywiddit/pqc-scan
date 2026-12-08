@@ -53,7 +53,7 @@ describe('--cbom', () => {
     expect(validate(bom), JSON.stringify(validate.errors?.slice(0, 3))).toBe(true);
     const summary = bom.components.map((component: { name: string; evidence: { occurrences: { line: number }[] }; properties: { value: string }[]; cryptoProperties: { algorithmProperties: { primitive: string; nistQuantumSecurityLevel?: number } } }) =>
       `${component.name} ${component.cryptoProperties.algorithmProperties.primitive} level=${component.cryptoProperties.algorithmProperties.nistQuantumSecurityLevel ?? '-'} lines=${component.evidence.occurrences.map((item) => item.line).join(',')} ${component.properties.map((item) => item.value).join(',')}`);
-    expect(summary).toEqual(['RSA pke level=0 lines=2,4 vulnerable', 'SHA-256 hash level=2 lines=3 observed-resistant', 'Unresolved unknown level=- lines=5 unresolved']);
+    expect(summary).toEqual(['RSA pke level=0 lines=2,4 vulnerable,source', 'SHA-256 hash level=2 lines=3 observed-resistant,source', 'Unresolved unknown level=- lines=5 unresolved,source']);
   });
 });
 

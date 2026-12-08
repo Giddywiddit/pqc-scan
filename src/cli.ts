@@ -6,6 +6,7 @@ import { loadRules } from './core/rules.ts';
 import { ResultCache } from './core/cache.ts';
 import { scanInParallel } from './core/parallel.ts';
 import { loadLanguages } from './core/scan.ts';
+import { SCOPES } from './core/types.ts';
 import { fingerprints, readBaseline, toBaseline } from './output/baseline.ts';
 import { toCbom } from './output/cbom.ts';
 import { toReport } from './output/json.ts';
@@ -15,7 +16,7 @@ import { MASCOT_BANNER, printTable } from './output/text.ts';
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   strict: false,
-  options: { json: { type: 'boolean' }, quiet: { type: 'boolean', short: 'q' }, 'no-banner': { type: 'boolean' }, cache: { type: 'string' }, 'max-file-size': { type: 'string' }, sarif: { type: 'string' }, cbom: { type: 'string' }, baseline: { type: 'string' }, 'write-baseline': { type: 'string' } },
+  options: { json: { type: 'boolean' }, quiet: { type: 'boolean', short: 'q' }, 'no-banner': { type: 'boolean' }, cache: { type: 'string' }, 'max-file-size': { type: 'string' }, sarif: { type: 'string' }, cbom: { type: 'string' }, baseline: { type: 'string' }, 'write-baseline': { type: 'string' }, exclude: { type: 'string' } },
 });
 const json = values.json === true;
 const quiet = values.quiet === true || values['no-banner'] === true;
@@ -24,7 +25,7 @@ const showBanner = !json && !quiet;
 
 if (!target) {
   if (showBanner) console.log(MASCOT_BANNER);
-  console.error('Usage: pqc-scan <path> [--json] [--quiet] [--sarif <file>] [--cbom <file>] [--baseline <file>] [--write-baseline <file>] [--cache <file>] [--max-file-size <MB>]');
+  console.error('Usage: pqc-scan <path> [--json] [--quiet] [--sarif <file>] [--cbom <file>] [--baseline <file>] [--write-baseline <file>] [--cache <file>] [--max-file-size <MB>] [--exclude test,vendored]');
   process.exit(2);
 }
 
@@ -55,6 +56,13 @@ for (const option of ['cache', 'sarif', 'cbom', 'write-baseline'] as const) {
     console.error(`pqc-scan: --${option} ${file} would overwrite a file that pqc-scan did not write. Choose a new file name, or delete that file first.`);
     process.exit(2);
   }
+}
+
+// --exclude test,vendored leaves findings in those scopes (see core/scope.ts) out of every output and the exit status.
+const excluded = new Set(typeof values.exclude === 'string' ? values.exclude.split(',').map((item) => item.trim()).filter(Boolean) : []);
+if (values.exclude !== undefined && (excluded.size === 0 || [...excluded].some((item) => !(SCOPES as readonly string[]).includes(item) || item === 'source'))) {
+  console.error('pqc-scan: --exclude takes test, vendored or both, for example --exclude test,vendored');
+  process.exit(2);
 }
 
 const maxFileSize = values['max-file-size'] === undefined ? undefined : Number(values['max-file-size']);
@@ -93,7 +101,8 @@ try {
   console.error(`pqc-scan: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(2);
 }
-const findings = await scanInParallel(path, loadRules(), { cache, maxFileBytes: maxFileSize === undefined ? undefined : maxFileSize * 1024 * 1024 });
+const findings = (await scanInParallel(path, loadRules(), { cache, maxFileBytes: maxFileSize === undefined ? undefined : maxFileSize * 1024 * 1024 }))
+  .filter((item) => !excluded.has(item.scope!));
 cache?.save();
 const prints = baseline || values.sarif || values['write-baseline'] ? fingerprints(findings, path) : [];
 if (typeof values['write-baseline'] === 'string') writeFileSync(resolve(values['write-baseline']), `${JSON.stringify(toBaseline(findings, prints), null, 2)}\n`);

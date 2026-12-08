@@ -138,7 +138,10 @@ export function toCbom(findings: Finding[], target: string): object {
           ...(item.note ? { additionalContext: item.note } : {}),
         })),
       },
-      properties: statuses.map((status) => ({ name: 'pqc-scan:status', value: status })),
+      properties: [
+        ...statuses.map((status) => ({ name: 'pqc-scan:status', value: status })),
+        ...[...new Set(items.flatMap((item) => (item.scope ? [item.scope] : [])))].sort().map((scope) => ({ name: 'pqc-scan:scope', value: scope })),
+      ],
     };
   });
   return {

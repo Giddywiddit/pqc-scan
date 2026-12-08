@@ -48,6 +48,7 @@
         "category": { "enum": ["keygen", "key-exchange", "encryption", "signature", "symmetric", "hash", "random", "unknown"] },
         "status": { "enum": ["vulnerable", "observed-resistant", "needs-review", "unresolved"] },
         "note": { "type": "string", "description": "A plain-language explanation." },
+        "scope": { "enum": ["source", "test", "vendored"], "description": "Whether the file is the project's own source, test code, or a copied third-party library, judged from its path. Absent in reports from version 0.1.3 and earlier." },
         "trace": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["note"], "properties": { "note": { "type": "string" } } } }
       }
     }

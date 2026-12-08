@@ -73,7 +73,7 @@ export function toSarif(findings: Finding[], prints: string[], baseline?: Set<st
           locations: [{ physicalLocation: { artifactLocation: { uri: item.file.split('\\').join('/') }, region: { startLine: item.line } } }],
           partialFingerprints: { 'pqcScan/v1': print },
           ...(baseline ? { baselineState: baseline.has(print) ? 'unchanged' : 'new' } : {}),
-          properties: { algorithm: item.algorithm, category: item.category, pqcScanRule: item.ruleId },
+          properties: { algorithm: item.algorithm, category: item.category, pqcScanRule: item.ruleId, ...(item.scope ? { scope: item.scope } : {}) },
         };
       }),
     }],

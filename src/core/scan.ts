@@ -3,6 +3,7 @@ import { basename, extname, relative, sep } from 'node:path';
 import { ESCAPING_REFERENCE_RULE_ID, UNRESOLVED_ALGORITHM_NOTE, finding } from './finding.ts';
 import type { LanguageAdapter } from './language.ts';
 import type { Finding, FunctionInfo, ModuleRules } from './types.ts';
+import { scopeOf } from './scope.ts';
 import { sourceFiles } from './walk.ts';
 import { escape } from './syntax.ts';
 import { type CallSite, wrapperNote, wrapperResult } from './wrappers.ts';
@@ -66,7 +67,8 @@ export function finishScan(root: string | undefined, files: PlannedFile[], findi
   if (root) addWrapperFindings(scanned);
   addCallsToWrappers(scanned, rules, prefetched);
   // The wrapper marks are only for the step above; they are not part of a finding as reported.
-  return [...scanned.flatMap((item) => item.findings.map(({ wrapper: _wrapper, ...finding }) => finding)), ...unreadable];
+  return [...scanned.flatMap((item) => item.findings.map(({ wrapper: _wrapper, ...finding }) => finding)), ...unreadable]
+    .map((finding) => ({ ...finding, scope: scopeOf(finding.file) }));
 }
 
 /**
