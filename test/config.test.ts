@@ -94,7 +94,8 @@ describe('Windows line endings', () => {
   const all = rulesByAdapter(loadRules());
   it.each(['deps', 'ssh', 'tls'].flatMap((folder) => readdirSync(join(fixtures, folder)).map((file) => [folder, file] as const)))('%s/%s', (folder, file) => {
     const adapter = adapterFor(file)!;
-    const text = readFileSync(join(fixtures, folder, file), 'utf8');
+    // On Windows the fixture itself may already have been checked out with \r\n.
+    const text = readFileSync(join(fixtures, folder, file), 'utf8').replace(/\r\n/g, '\n');
     const run = (input: string) => adapter.scanSource(input, file, all.get(adapter)!).map((item) => `${item.line} ${item.algorithm} ${item.status}`);
     const expected = run(text);
     expect(expected.length).toBeGreaterThan(file === 'chart-values.yaml' ? -1 : 0);
