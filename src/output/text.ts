@@ -21,8 +21,11 @@ export const MASCOT_BANNER = [
   '           Flags the cryptography a quantum computer could break\n',
 ].join('\n');
 
-export function printTable(findings: Finding[], known = 0): void {
+const SCOPE_WORDS: Record<string, string> = { test: 'test code', vendored: 'vendored code', dependency: 'dependencies' };
+
+export function printTable(findings: Finding[], known = 0, excluded?: Record<string, number>): void {
   if (known > 0) console.log(`${known} finding(s) already in the baseline are not shown.\n`);
+  if (excluded) console.log(`Not shown (--exclude): ${Object.entries(excluded).map(([scope, count]) => `${count} in ${SCOPE_WORDS[scope] ?? scope}`).join(', ')}.\n`);
   if (findings.length === 0 && known > 0) {
     console.log('No new findings since the baseline.\n');
     return;

@@ -41,7 +41,7 @@ The tests fail if a `rules/<name>/` folder has no adapter, an adapter has no rul
 - `test/language-adapter.test.ts`: the shared core works with a made-up language that shares no code with the real adapters.
 - `test/unsupported.test.ts`: pins each documented limit, so it cannot change unnoticed.
 - `test/report-schema.test.ts`: the `--json` output matches the published schema.
-- `test/scope.test.ts`: which paths count as test or vendored code, and `--exclude`.
+- `test/scope.test.ts`: which code counts as test or vendored (paths, `.pqc-scan.json`, submodules, licences, imports, Rust test blocks), and `--exclude`.
 - `test/tls-probe.test.ts`: `--tls` against local TLS servers (certificates in `test/certs/`) with different key-exchange groups.
 - `test/integration.test.ts`: runs the command-line tool on whole folders, checking exit codes, output and errors.
 - `test/docs.test.ts`: every language and rule file is documented.

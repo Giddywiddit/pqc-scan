@@ -3,7 +3,7 @@ import { basename, extname, relative, sep } from 'node:path';
 import { ESCAPING_REFERENCE_RULE_ID, UNRESOLVED_ALGORITHM_NOTE, finding } from './finding.ts';
 import type { LanguageAdapter } from './language.ts';
 import type { Finding, FunctionInfo, ModuleRules } from './types.ts';
-import { scopeOf } from './scope.ts';
+import { configuredScope, scopeContext, scopeOf, type ScopeContext } from './scope.ts';
 import { sourceFiles } from './walk.ts';
 import { escape } from './syntax.ts';
 import { type CallSite, wrapperNote, wrapperResult } from './wrappers.ts';
@@ -67,8 +67,46 @@ export function finishScan(root: string | undefined, files: PlannedFile[], findi
   if (root) addWrapperFindings(scanned);
   addCallsToWrappers(scanned, rules, prefetched);
   // The wrapper marks are only for the step above; they are not part of a finding as reported.
-  return [...scanned.flatMap((item) => item.findings.map(({ wrapper: _wrapper, ...finding }) => finding)), ...unreadable]
-    .map((finding) => ({ ...finding, scope: scopeOf(finding.file) }));
+  const context = scopeContext(root);
+  const scopes = new Map(scanned.map((item) => [item.name, scopeOf(item.name, context)] as const));
+  const promoted = importedByProduction(scanned, scopes, context);
+  for (const name of promoted) scopes.set(name, 'source');
+  return [...scanned.flatMap((item) => item.findings.map(({ wrapper: _wrapper, ...finding }) => finding)), ...unreadable].map((finding) => {
+    const byPath = scopes.get(finding.file) ?? scopeOf(finding.file, context);
+    // An adapter can mark part of a file as test code (a Rust #[cfg(test)] module); a test or vendored path wins.
+    const scope = byPath === 'source' ? finding.scope ?? 'source' : byPath;
+    const trace = promoted.has(finding.file) ? [...finding.trace, { note: 'In test code by its path, but imported by production code, so counted as source.' }] : finding.trace;
+    return { ...finding, scope, trace };
+  });
+}
+
+/**
+ * Files that look like test code by their path but that production code imports, directly or through other such files:
+ * they ship, so they count as source. Only for languages whose adapter resolves local imports, and never for a file
+ * that `.pqc-scan.json` sets to test.
+ */
+function importedByProduction(files: ScannedFile[], scopes: Map<string, string>, context: ScopeContext): Set<string> {
+  const promoted = new Set<string>();
+  for (const adapter of new Set(files.map((item) => item.adapter))) {
+    if (!adapter.localImports || !adapter.resolveImport) continue;
+    const own = files.filter((item) => item.adapter === adapter);
+    const candidate = (item: ScannedFile) => scopes.get(item.name) === 'test' && !configuredScope(item.name, context);
+    // Only worth reading imports when some test-looking file has a finding.
+    if (!own.some((item) => candidate(item) && item.findings.length > 0)) continue;
+    const byPath = new Map(own.map((item) => [item.path, item] as const));
+    const known = new Set(byPath.keys());
+    const queue = own.filter((item) => scopes.get(item.name) === 'source');
+    while (queue.length > 0) {
+      const item = queue.pop()!;
+      for (const { specifier } of adapter.localImports(item.text || readFileSync(item.path, 'utf8'), item.name)) {
+        const target = byPath.get(adapter.resolveImport(item.path, specifier, known) ?? '');
+        if (!target || !candidate(target) || promoted.has(target.name)) continue;
+        promoted.add(target.name);
+        queue.push(target);
+      }
+    }
+  }
+  return promoted;
 }
 
 /**

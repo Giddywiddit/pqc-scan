@@ -33,6 +33,12 @@
       "additionalProperties": false,
       "required": ["known"],
       "properties": { "known": { "type": "integer", "minimum": 0 } }
+    },
+    "excluded": {
+      "description": "Present with --exclude: how many findings were left out of `findings` and `summary`, for each excluded scope.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "test": { "type": "integer", "minimum": 0 }, "vendored": { "type": "integer", "minimum": 0 } }
     }
   },
   "definitions": {
@@ -48,7 +54,7 @@
         "category": { "enum": ["keygen", "key-exchange", "encryption", "signature", "symmetric", "hash", "random", "unknown"] },
         "status": { "enum": ["vulnerable", "observed-resistant", "needs-review", "unresolved"] },
         "note": { "type": "string", "description": "A plain-language explanation." },
-        "scope": { "enum": ["source", "test", "vendored"], "description": "Whether the file is the project's own source, test code, or a copied third-party library, judged from its path. Absent for live servers (--tls), and in reports from version 0.1.3 and earlier." },
+        "scope": { "enum": ["source", "test", "vendored"], "description": "Whether the finding is in the project's own source, test code, or a copied third-party library: judged from its path, .pqc-scan.json and git submodules, and from test-only blocks (Rust #[cfg(test)]). Absent for live servers (--tls), and in reports from version 0.1.3 and earlier." },
         "trace": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["note"], "properties": { "note": { "type": "string" } } } }
       }
     }

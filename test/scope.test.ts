@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadRules } from '../src/core/rules.ts';
 import { loadLanguages, scan } from '../src/core/scan.ts';
-import { scopeOf } from '../src/core/scope.ts';
+import { patternToRegExp, scopeContext, scopeOf } from '../src/core/scope.ts';
 import { toCbom } from '../src/output/cbom.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -35,14 +35,91 @@ describe('scopeOf', () => {
     ['conftest.py', 'test'],
     ['lib/keys_test.cpp', 'test'],
     ['src/keys_tests.rs', 'test'],
+    ['src/fixtures/keys.ts', 'test'],
+    ['pkg/testutil/keys.go', 'test'],
+    ['src/test-utils/keys.ts', 'test'],
+    ['e2e/login.ts', 'test'],
+    ['Tests/Keys.cs', 'test'],
+    ['src/keys.mock.ts', 'test'],
+    ['pkg/keys_mock.go', 'test'],
+    ['pkg/mock_keys.go', 'test'],
+    ['src/test-utils.ts', 'test'],
+    ['src/testUtils.ts', 'test'],
+    ['pkg/testutil.go', 'test'],
+    ['app/test_helpers.py', 'test'],
+    ['src/mockingbird.ts', 'source'],
+    ['src/utils.ts', 'source'],
     ['vendor/openssl/rsa.c', 'vendored'],
     ['third_party/boringssl/rsa.c', 'vendored'],
     ['libs/third-party/x.c', 'vendored'],
-    ['external/mbedtls/rsa.c', 'vendored'],
     ['vendor/lib/test/rsa_test.c', 'vendored'],
     ['test/vendor/x.ts', 'vendored'],
+    // Without a licence below it, external/ is not evidence of a copied library.
+    ['external/mbedtls/rsa.c', 'source'],
+    ['src/external/payments.ts', 'source'],
   ])('%s is %s', (file, scope) => {
     expect(scopeOf(file)).toBe(scope);
+  });
+});
+
+describe('evidence beyond the folder name', () => {
+  const tree = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), 'pqc-scope-'));
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(dir, file, '..'), { recursive: true });
+      writeFileSync(join(dir, file), text);
+    }
+    return dir;
+  };
+
+  it('external/, extern/ and deps/ are vendored only where the folder below has its own licence', () => {
+    const context = scopeContext(tree({ 'external/mbedtls/LICENSE': '', 'deps/openssl/COPYING.txt': '', 'external/mine/x.c': '', 'src/external/payments.ts': '' }));
+    expect(scopeOf('external/mbedtls/library/rsa.c', context)).toBe('vendored');
+    expect(scopeOf('deps/openssl/crypto/rsa.c', context)).toBe('vendored');
+    expect(scopeOf('external/mine/x.c', context)).toBe('source');
+    expect(scopeOf('src/external/payments.ts', context)).toBe('source');
+    expect(scopeOf('external/rsa.c', context)).toBe('source');
+  });
+
+  it('git submodules are vendored', () => {
+    const context = scopeContext(tree({ '.gitmodules': '[submodule "boringssl"]\n\tpath = libs/boringssl\n\turl = https://example.com/boringssl.git\n' }));
+    expect(scopeOf('libs/boringssl/crypto/rsa.c', context)).toBe('vendored');
+    expect(scopeOf('libs/boringssl-wrapper/rsa.c', context)).toBe('source');
+  });
+
+  it('.pqc-scan.json overrides the path rules, source first', () => {
+    const context = scopeContext(tree({ '.pqc-scan.json': JSON.stringify({ scope: { source: ['vendor/ours/'], vendored: ['libs/sqlite'], test: ['src/testing-support/**', '*.stub.ts'] } }) }));
+    expect(scopeOf('vendor/ours/keys.ts', context)).toBe('source');
+    expect(scopeOf('vendor/theirs/keys.ts', context)).toBe('vendored');
+    expect(scopeOf('libs/sqlite/sqlite3.c', context)).toBe('vendored');
+    expect(scopeOf('src/libs/sqlite/sqlite3.c', context)).toBe('source');
+    expect(scopeOf('src/testing-support/a/b.ts', context)).toBe('test');
+    expect(scopeOf('src/deep/keys.stub.ts', context)).toBe('test');
+  });
+
+  it.each([
+    // Each pattern is tested against the file and each of its folders, so `vendor` covers everything inside one.
+    ['vendor', 'vendor', true],
+    ['vendor', 'src/vendor', true],
+    ['vendor', 'src/vendored', false],
+    ['/vendor', 'src/vendor', false],
+    ['src/*.ts', 'src/a.ts', true],
+    ['src/*.ts', 'src/a/b.ts', false],
+    ['src/**/*.ts', 'src/a/b.ts', true],
+    ['src/**/*.ts', 'src/a.ts', true],
+    ['**/gen', 'a/b/gen', true],
+    ['a?.c', 'ab.c', true],
+    ['a.c', 'abc', false],
+  ])('pattern %s on %s is %s', (pattern, path, expected) => {
+    expect(patternToRegExp(pattern).test(path)).toBe(expected);
+  });
+
+  it('rejects a .pqc-scan.json it cannot use', { timeout: 60_000 }, () => {
+    for (const text of ['{', '[]', '{"scopes": {}}', '{"scope": {"tests": ["x"]}}', '{"scope": {"test": "x"}}', '{"scope": {"test": [""]}}']) {
+      const result = cli(tree({ '.pqc-scan.json': text }), '--quiet');
+      expect(result.status, text).toBe(2);
+      expect(result.stderr, text).toContain('.pqc-scan.json');
+    }
   });
 });
 
@@ -96,6 +173,54 @@ describe('scope in a scan', () => {
       expect(result.status).toBe(2);
       expect(result.stderr).toContain('--exclude takes test, vendored or both');
     }
+  });
+
+  it('counts what --exclude leaves out, in the text and the JSON', { timeout: 60_000 }, () => {
+    const dir = project();
+    expect(cli(dir, '--quiet', '--exclude', 'test,vendored').stdout).toContain('Not shown (--exclude): 1 in test code, 1 in vendored code.');
+    expect(JSON.parse(cli(dir, '--json', '--exclude', 'vendored').stdout).excluded).toEqual({ vendored: 1 });
+    expect(JSON.parse(cli(dir, '--json').stdout).excluded).toBeUndefined();
+  });
+
+  it('counts test-looking code that production code imports as source', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pqc-scope-'));
+    mkdirSync(join(dir, 'src'));
+    mkdirSync(join(dir, 'test', 'helpers'), { recursive: true });
+    writeFileSync(join(dir, 'src', 'index.ts'), "import { sign } from '../test/helpers/keys';\nexport { sign };\n");
+    writeFileSync(join(dir, 'test', 'helpers', 'keys.ts'), "import { make } from './inner';\nexport const sign = make;\n");
+    writeFileSync(join(dir, 'test', 'helpers', 'inner.ts'), code.replace('generateKeyPairSync(', 'export const make = () => generateKeyPairSync('));
+    writeFileSync(join(dir, 'test', 'only.test.ts'), code);
+    const found = scan(dir, loadRules());
+    expect(Object.fromEntries(found.map((item) => [item.file, item.scope]))).toEqual({ 'test/helpers/inner.ts': 'source', 'test/only.test.ts': 'test' });
+    expect(found.find((item) => item.file === 'test/helpers/inner.ts')!.trace.at(-1)!.note).toContain('imported by production code');
+  });
+
+  it('never moves a file .pqc-scan.json sets to test', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pqc-scope-'));
+    mkdirSync(join(dir, 'test'));
+    writeFileSync(join(dir, '.pqc-scan.json'), JSON.stringify({ scope: { test: ['test/'] } }));
+    writeFileSync(join(dir, 'index.ts'), "import './test/keys';\n");
+    writeFileSync(join(dir, 'test', 'keys.ts'), code);
+    expect(scan(dir, loadRules()).map((item) => item.scope)).toEqual(['test']);
+  });
+
+  it('labels findings in Rust #[cfg(test)] modules and #[test] functions as test', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pqc-scope-'));
+    writeFileSync(join(dir, 'lib.rs'), [
+      'pub fn key() { let _ = rsa::RsaPrivateKey::new(); }',
+      '#[cfg(test)]',
+      '// helpers',
+      'mod tests {',
+      '    fn helper() { let _ = rsa::RsaPrivateKey::new(); }',
+      '}',
+      '#[test]',
+      '#[ignore]',
+      'fn slow() { let _ = rsa::RsaPrivateKey::new(); }',
+      'fn after() { let _ = rsa::RsaPrivateKey::new(); }',
+      '#[cfg(not(test))]',
+      'fn real() { let _ = rsa::RsaPrivateKey::new(); }',
+    ].join('\n'));
+    expect(scan(dir, loadRules()).map((item) => `${item.line} ${item.scope}`)).toEqual(['1 source', '5 test', '9 test', '10 source', '12 source']);
   });
 
   it('lists the scopes of each algorithm in the CBOM', () => {

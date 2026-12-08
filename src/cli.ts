@@ -6,6 +6,7 @@ import { loadRules } from './core/rules.ts';
 import { ResultCache } from './core/cache.ts';
 import { scanInParallel } from './core/parallel.ts';
 import { loadLanguages } from './core/scan.ts';
+import { readScopeConfig } from './core/scope.ts';
 import { SCOPES } from './core/types.ts';
 import { canOfferHybrid, type Endpoint, parseEndpoint, probeTls } from './live/tls.ts';
 import { fingerprints, readBaseline, toBaseline } from './output/baseline.ts';
@@ -92,6 +93,12 @@ if (path && !existsSync(path)) {
   console.error(`pqc-scan: path not found: ${path}`);
   process.exit(2);
 }
+try {
+  if (path && statSync(path).isDirectory()) readScopeConfig(path);
+} catch (error) {
+  console.error(`pqc-scan: ${error instanceof Error ? error.message : String(error)}`);
+  process.exit(2);
+}
 
 // A cache inside the folder being scanned could come from the code itself (a commit in a pull request), and a planted
 // cache can hide findings. It is allowed there only when signed with a key (PQC_SCAN_CACHE_KEY) the code cannot know.
@@ -121,6 +128,8 @@ const rules = loadRules();
 const scanned = path ? await scanInParallel(path, rules, { cache, maxFileBytes: maxFileSize === undefined ? undefined : maxFileSize * 1024 * 1024 }) : [];
 const live = (await Promise.all(endpoints.map((endpoint) => probeTls(endpoint, rules)))).flat();
 const findings = [...scanned.filter((item) => !excluded.has(item.scope!)), ...live];
+// How many findings --exclude left out, per scope, so nothing disappears without a count.
+const left = excluded.size > 0 ? Object.fromEntries([...excluded].sort().map((scope) => [scope, scanned.filter((item) => item.scope === scope).length])) : undefined;
 cache?.save();
 const prints = baseline || values.sarif || values['write-baseline'] ? fingerprints(findings, path ?? process.cwd()) : [];
 if (typeof values['write-baseline'] === 'string') writeFileSync(resolve(values['write-baseline']), `${JSON.stringify(toBaseline(findings, prints), null, 2)}\n`);
@@ -130,8 +139,8 @@ if (typeof values.cbom === 'string') writeFileSync(resolve(values.cbom), `${JSON
 // With a baseline, the findings it lists are left out of the output and do not change the exit status.
 const shown = baseline ? findings.filter((_, index) => !baseline.has(prints[index])) : findings;
 const known = baseline ? findings.length - shown.length : undefined;
-if (json) console.log(JSON.stringify(toReport(shown, known), null, 2));
-else printTable(shown, known);
+if (json) console.log(JSON.stringify(toReport(shown, known, left), null, 2));
+else printTable(shown, known, left);
 
 // exitCode, not exit(): exiting at once would cut off output still being written to a pipe.
 process.exitCode = shown.some((item) => item.status !== 'observed-resistant') ? 1 : 0;

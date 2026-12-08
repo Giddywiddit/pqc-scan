@@ -244,9 +244,24 @@ function scanSource(text: string, file: string, rules: ModuleRules[]): Finding[]
   const tree = parser.parse(text);
   if (!tree) throw new Error(`${file}: the Rust parser returned no tree.`);
   scanRustTree(tree.rootNode, lookup, file, findings);
+  const tests = testRanges(tree.rootNode);
   // Trees live in the parser's WebAssembly memory, which JavaScript's garbage collector does not free.
   tree.delete();
-  return findings.sort((left, right) => left.line - right.line);
+  return findings.map((item) => (tests.some(([start, end]) => item.line >= start && item.line <= end) ? { ...item, scope: 'test' as const } : item))
+    .sort((left, right) => left.line - right.line);
+}
+
+/**
+ * The lines of items compiled only for tests: those under `#[cfg(test)]` (usually `mod tests { ... }`) or `#[test]`.
+ * Another attribute or a comment may sit between the attribute and its item.
+ */
+function testRanges(root: Node): [number, number][] {
+  return root.descendantsOfType('attribute_item').flatMap((attribute) => {
+    if (!attribute || !/^#\[\s*(?:cfg\s*\(\s*test\s*\)|test)\s*\]$/.test(attribute.text)) return [];
+    let item = attribute.nextNamedSibling;
+    while (item && (item.type === 'attribute_item' || item.type.endsWith('comment'))) item = item.nextNamedSibling;
+    return item ? [[attribute.startPosition.row + 1, item.endPosition.row + 1] as [number, number]] : [];
+  });
 }
 
 export const rust: LanguageAdapter = {
