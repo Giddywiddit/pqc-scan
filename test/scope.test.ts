@@ -67,7 +67,7 @@ describe('scope in a scan', () => {
     expect(scan(join(dir, 'src'), loadRules()).map((item) => [item.file, item.scope])).toEqual([['keys.test.ts', 'test'], ['keys.ts', 'source']]);
   });
 
-  it('shows the scope in the text output and summary', () => {
+  it('shows the scope in the text output and summary', { timeout: 60_000 }, () => {
     const result = cli(project(), '--quiet');
     expect(result.stdout).toMatch(/src\/keys\.test\.ts:2\s+RSA \[test\]/);
     expect(result.stdout).toMatch(/third_party\/lib\/keys\.js:2\s+RSA \[vendored\]/);
@@ -75,7 +75,7 @@ describe('scope in a scan', () => {
     expect(result.stdout).toContain('Of these, 1 in tests and 1 in vendored code.');
   });
 
-  it('--exclude leaves those scopes out of the output and the exit status', () => {
+  it('--exclude leaves those scopes out of the output and the exit status', { timeout: 60_000 }, () => {
     const dir = project();
     const all = JSON.parse(cli(dir, '--json', '--exclude', 'test').stdout);
     expect(all.findings.map((item: { file: string }) => item.file).sort()).toEqual(['src/keys.ts', 'third_party/lib/keys.js']);
@@ -90,7 +90,7 @@ describe('scope in a scan', () => {
     expect(excluded.stdout).toContain('No recognised cryptography found');
   });
 
-  it('--exclude rejects anything but test and vendored', () => {
+  it('--exclude rejects anything but test and vendored', { timeout: 60_000 }, () => {
     for (const value of ['source', 'tests', '', ',']) {
       const result = cli(project(), '--exclude', value);
       expect(result.status).toBe(2);

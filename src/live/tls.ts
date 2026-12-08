@@ -26,7 +26,8 @@ export function parseEndpoint(input: string): Endpoint {
 export const endpointName = ({ host, port }: Endpoint) => `tls://${host.includes(':') ? `[${host}]` : host}:${port}`;
 
 // Groups offered: hybrid first, as browsers do, then the common classical ones so any TLS 1.3 server can answer.
-const HYBRID_OFFER = 'X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:X25519:P-256:P-384';
+const POST_QUANTUM = ['X25519MLKEM768', 'SecP256r1MLKEM768', 'SecP384r1MLKEM1024'];
+const HYBRID_OFFER = [...POST_QUANTUM, 'X25519', 'P-256', 'P-384'].join(':');
 const CLASSICAL_OFFER = 'X25519:P-256:P-384:P-521';
 
 /** Whether this Node.js can offer hybrid key exchange: it needs OpenSSL 3.5 or later. */
@@ -85,12 +86,24 @@ export async function probeTls(endpoint: Endpoint, rules: ModuleRules[], timeout
   } catch (error) {
     return [finding(name, 1, 'tls-handshake-failed', 'key-exchange', null, 'unresolved', `Could not complete a TLS handshake (${reason(error)}). Check the host and port, and that it speaks TLS 1.2 or later.`)];
   }
+  // Node.js before 24 names classical groups but returns nothing for post-quantum ones. An unnamed TLS 1.3 group is
+  // therefore post-quantum; find which by offering them one at a time.
+  let identified = '';
+  if (!offered.group && offered.protocol === 'TLSv1.3') {
+    for (const group of POST_QUANTUM) {
+      if (await handshake(endpoint, group, timeoutMs).then(() => true, () => false)) {
+        offered.group = group;
+        identified = ' This Node.js does not name post-quantum groups, so it was found by offering them one at a time.';
+        break;
+      }
+    }
+  }
   const findings: Finding[] = [];
   const rule = table.get(offered.group.toLowerCase());
   if (!rule) {
     findings.push(finding(name, 1, 'tls-handshake-group', 'key-exchange', null, 'unresolved', `Negotiated the key-exchange group "${offered.group}" over ${offered.protocol}, which pqc-scan does not know. Check it by hand.`));
   } else if (rule.status === 'observed-resistant') {
-    findings.push(finding(name, 1, rule.id, 'key-exchange', rule.algorithm ?? null, 'observed-resistant', `Negotiated over ${offered.protocol} by this client, which offered hybrid first. ${rule.note ?? ''}`.trim()));
+    findings.push(finding(name, 1, rule.id, 'key-exchange', rule.algorithm ?? null, 'observed-resistant', `Negotiated over ${offered.protocol} by this client, which offered hybrid first. ${rule.note ?? ''}${identified}`.trim()));
     // A server that prefers hybrid may still accept clients that cannot offer it; their traffic is not protected.
     try {
       const classical = await handshake(endpoint, CLASSICAL_OFFER, timeoutMs);

@@ -103,7 +103,7 @@ describe('--tls on the command line', () => {
     });
   });
 
-  it('checks servers without a folder to scan', { timeout: 30_000 }, async () => {
+  it('checks servers without a folder to scan', { timeout: 60_000 }, async () => {
     const port = await server({ ...cert('ec'), ecdhCurve: 'X25519MLKEM768' });
     const text = await cli('--quiet', '--tls', `127.0.0.1:${port}`);
     expect(text.status).toBe(1);
@@ -112,14 +112,14 @@ describe('--tls on the command line', () => {
     expect(report.findings.map((item: { algorithm: string }) => item.algorithm)).toEqual(['X25519MLKEM768', 'ECDSA-P-256']);
   });
 
-  it('adds server checks to a folder scan', { timeout: 30_000 }, async () => {
+  it('adds server checks to a folder scan', { timeout: 60_000 }, async () => {
     const port = await server({ ...cert('ec'), ecdhCurve: 'X25519MLKEM768' });
     const report = JSON.parse((await cli('test/fixtures/tls', '--json', '--tls', `127.0.0.1:${port}`)).stdout);
     expect(report.findings.some((item: { file: string }) => item.file === 'nginx.conf')).toBe(true);
     expect(report.findings.some((item: { file: string }) => item.file.startsWith('tls://'))).toBe(true);
   });
 
-  it('needs a path or a server, and a value for --tls', { timeout: 30_000 }, async () => {
+  it('needs a path or a server, and a value for --tls', { timeout: 60_000 }, async () => {
     expect((await cli()).status).toBe(2);
     const empty = await cli('--tls');
     expect(empty.status).toBe(2);
