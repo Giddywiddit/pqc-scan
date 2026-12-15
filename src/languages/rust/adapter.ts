@@ -7,7 +7,7 @@ import { lookup as lookupValue, ruleFindings } from '../../core/match.ts';
 import { type NameIndex, LineReporter, indexRules } from '../../core/matcher.ts';
 import { argumentsOf, escape, hasAncestor, segments, unreadableFindings } from '../../core/syntax.ts';
 import { callSitesIn, markWrapper } from '../../core/wrappers.ts';
-import { createParser } from '../../core/tree-sitter.ts';
+import { createParser, nodeLines } from '../../core/tree-sitter.ts';
 import type { Finding, ModuleRules, Rule } from '../../core/types.ts';
 
 let parser: Parser | undefined;
@@ -296,6 +296,7 @@ export const rust: LanguageAdapter = {
   id: 'rust',
   extensions: ['.rs'],
   importedFiles: (text, path, _name, known) => rustModules(text, path, known),
+  functionLines: (text) => nodeLines(parser!, text, ['function_item', 'closure_expression']),
   async load() {
     parser ??= await createParser('rust');
     query ??= new Query(parser.language!, `

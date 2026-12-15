@@ -3,7 +3,7 @@ import type { LanguageAdapter } from '../../core/language.ts';
 import { pythonImports } from '../../core/imports.ts';
 import { ruleFindings } from '../../core/match.ts';
 import { LineReporter, indexRules } from '../../core/matcher.ts';
-import { createParser } from '../../core/tree-sitter.ts';
+import { createParser, nodeLines } from '../../core/tree-sitter.ts';
 import type { Finding, ModuleRules, Rule } from '../../core/types.ts';
 
 let parser: Parser | undefined;
@@ -143,5 +143,6 @@ export const python: LanguageAdapter = {
   extensions: ['.py', '.pyw'],
   load: loadPython,
   scanSource,
+  functionLines: (text) => nodeLines(parser!, text, ['function_definition', 'lambda']),
   importedFiles: (text, path, _name, known) => pythonImports(text, path, known),
 };

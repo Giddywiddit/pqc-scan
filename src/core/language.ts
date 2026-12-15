@@ -47,6 +47,11 @@ export interface LanguageAdapter {
    * is imported by production code (core/scope.ts), for languages without `localImports`.
    */
   importedFiles?(text: string, path: string, name: string, known: ReadonlySet<string>): string[];
+  /**
+   * Optional: the first and last line of each function (and method, closure) in a file, so two findings can be told to
+   * be in the same function (see markHybridHalves in core/scan.ts).
+   */
+  functionLines?(text: string): [number, number][];
   /** Optional. Together these enable the cross-file wrapper report for this language. */
   localImports?(text: string, file: string): ImportRef[];
   resolveImport?(from: string, specifier: string, known: ReadonlySet<string>): string | undefined;
