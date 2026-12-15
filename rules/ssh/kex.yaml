@@ -15,6 +15,13 @@ rules:
     algorithm: sntrup761x25519-sha512
     status: observed-resistant
     note: "Hybrid Streamlined NTRU Prime and X25519 (OpenSSH 9.0 and later). Believed to resist quantum computers, but NTRU Prime is not a NIST standard; mlkem768x25519-sha256 is."
+  - id: ssh-mlkem-nist
+    functions: []
+    names: [mlkem768nistp256-sha256, mlkem1024nistp384-sha384]
+    category: key-exchange
+    algorithm: ML-KEM hybrid
+    status: observed-resistant
+    note: "Hybrid ML-KEM and a NIST curve (draft-ietf-sshm-mlkem-hybrid-kex): stays secure if either holds."
   - id: ssh-curve25519
     functions: []
     names: [curve25519-sha256, curve25519-sha256@libssh.org]
@@ -45,8 +52,15 @@ rules:
     note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded sessions can be decrypted later. Offer mlkem768x25519-sha256."
   - id: ssh-dh
     functions: []
-    names: [diffie-hellman-group14-sha256, diffie-hellman-group16-sha512, diffie-hellman-group18-sha512, diffie-hellman-group-exchange-sha256, diffie-hellman-group14-sha1, diffie-hellman-group1-sha1, diffie-hellman-group-exchange-sha1]
+    names: [diffie-hellman-group14-sha256, diffie-hellman-group15-sha512, diffie-hellman-group16-sha512, diffie-hellman-group17-sha512, diffie-hellman-group18-sha512, diffie-hellman-group-exchange-sha256, diffie-hellman-group14-sha1, diffie-hellman-group1-sha1, diffie-hellman-group-exchange-sha1]
     category: key-exchange
     algorithm: DH
+    status: vulnerable
+    note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded sessions can be decrypted later. Offer mlkem768x25519-sha256."
+  - id: ssh-curve448
+    functions: []
+    names: [curve448-sha512]
+    category: key-exchange
+    algorithm: X448
     status: vulnerable
     note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded sessions can be decrypted later. Offer mlkem768x25519-sha256."
