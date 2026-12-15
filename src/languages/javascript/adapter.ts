@@ -217,6 +217,8 @@ function findModuleRules(rules: ModuleRules[], target: Binding): ModuleRules | u
 export function scanSource(text: string, file: string, allRules: ModuleRules[]): Finding[] {
   // Only JavaScript rule files: another language's may name the same module (Go's standard library has `crypto`).
   const rules = allRules.filter((group) => group.language === 'javascript');
+  // Type declarations (.d.ts, .d.cts, .d.mts) hold no code that runs, so nothing in them can call crypto.
+  if (/\.d\.[cm]?ts$/.test(file)) return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const diagnostics = (source as ts.SourceFile & { parseDiagnostics: readonly ts.DiagnosticWithLocation[] }).parseDiagnostics;
   if (diagnostics.length > 0) {
