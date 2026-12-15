@@ -1,6 +1,7 @@
 import { Query } from 'web-tree-sitter';
 import type { Node, Parser } from 'web-tree-sitter';
 import type { LanguageAdapter } from '../../core/language.ts';
+import { goImports } from '../../core/imports.ts';
 import { lookup as lookupValue, ruleFindings } from '../../core/match.ts';
 import { type NameIndex, LineReporter, indexRules } from '../../core/matcher.ts';
 import { escape, unreadableFindings } from '../../core/syntax.ts';
@@ -227,6 +228,7 @@ function scanSource(text: string, file: string, rules: ModuleRules[]): Finding[]
 export const go: LanguageAdapter = {
   id: 'go',
   extensions: ['.go'],
+  importedFiles: (text, path, _name, known) => goImports(text, path, known),
   alsoUsesRulesOf: ['c'],
   async load() {
     parser ??= await createParser('go');

@@ -36,6 +36,8 @@ describe('scopeOf', () => {
     ['lib/keys_test.cpp', 'test'],
     ['src/keys_tests.rs', 'test'],
     ['src/fixtures/keys.ts', 'test'],
+    ['regress/unittests/crypto/test_ed25519.c', 'test'],
+    ['src/test/regress/keys.c', 'test'],
     ['pkg/testutil/keys.go', 'test'],
     ['src/test-utils/keys.ts', 'test'],
     ['e2e/login.ts', 'test'],
@@ -193,6 +195,73 @@ describe('scope in a scan', () => {
     const found = scan(dir, loadRules());
     expect(Object.fromEntries(found.map((item) => [item.file, item.scope]))).toEqual({ 'test/helpers/inner.ts': 'source', 'test/only.test.ts': 'test' });
     expect(found.find((item) => item.file === 'test/helpers/inner.ts')!.trace.at(-1)!.note).toContain('imported by production code');
+  });
+
+  it('does the same for Python and Go, following imports to the files they name', () => {
+    const write = (dir: string, files: Record<string, string>) => {
+      for (const [file, text] of Object.entries(files)) {
+        mkdirSync(join(dir, file, '..'), { recursive: true });
+        writeFileSync(join(dir, file), text);
+      }
+      return dir;
+    };
+    const rsaPy = 'from cryptography.hazmat.primitives.asymmetric import rsa\ndef key():\n    return rsa.generate_private_key(public_exponent=65537, key_size=2048)\n';
+    const python = write(mkdtempSync(join(tmpdir(), 'pqc-scope-')), {
+      'src/myapp/main.py': 'from myapp.testing.keys import key\nfrom .fixtures import signer\n',
+      'src/myapp/testing/keys.py': rsaPy,
+      'src/myapp/fixtures/signer.py': rsaPy,
+      'src/myapp/fixtures/__init__.py': '',
+      'tests/test_keys.py': `import keys\n${rsaPy}`,
+      'tests/fixtures/keys.py': rsaPy,
+    });
+    expect(Object.fromEntries(scan(python, loadRules()).map((item) => [item.file, item.scope]))).toEqual({
+      'src/myapp/testing/keys.py': 'source', 'src/myapp/fixtures/signer.py': 'source', 'tests/test_keys.py': 'test', 'tests/fixtures/keys.py': 'test',
+    });
+
+    const rsaGo = 'package testing\nimport ("crypto/rand"; "crypto/rsa")\nfunc Key() { rsa.GenerateKey(rand.Reader, 2048) }\n';
+    const go = write(mkdtempSync(join(tmpdir(), 'pqc-scope-')), {
+      'go.mod': 'module example.com/app\n\ngo 1.24\n',
+      'main.go': 'package main\n\nimport (\n\tt "example.com/app/internal/testing"\n)\n\nfunc main() { t.Key() }\n',
+      'internal/testing/keys.go': rsaGo,
+      'internal/testutil/keys.go': rsaGo,
+    });
+    expect(Object.fromEntries(scan(go, loadRules()).filter((item) => item.algorithm === 'RSA').map((item) => [item.file, item.scope]))).toEqual({
+      'internal/testing/keys.go': 'source', 'internal/testutil/keys.go': 'test',
+    });
+  });
+
+  it('does the same for Rust modules declared outside #[cfg(test)], and for C and C++ includes', () => {
+    const write = (files: Record<string, string>) => {
+      const dir = mkdtempSync(join(tmpdir(), 'pqc-scope-'));
+      for (const [file, text] of Object.entries(files)) {
+        mkdirSync(join(dir, file, '..'), { recursive: true });
+        writeFileSync(join(dir, file), text);
+      }
+      return Object.fromEntries(scan(dir, loadRules()).filter((item) => item.status === 'vulnerable').map((item) => [item.file, item.scope]));
+    };
+    const rsaRs = 'pub fn key() { let _ = rsa::RsaPrivateKey::new(); }\n';
+    expect(write({
+      'src/lib.rs': 'pub mod testing;\n#[path = "fixtures/keys.rs"]\nmod keys;\n#[cfg(test)]\nmod tests;\nmod net;\n',
+      'src/testing/mod.rs': `mod support;\n${rsaRs}`,
+      'src/testing/support.rs': rsaRs,
+      'src/fixtures/keys.rs': rsaRs,
+      'src/tests.rs': rsaRs,
+      'src/net.rs': '#[cfg(test)] mod mocks;\n',
+      'src/net/mocks.rs': rsaRs,
+      'tests/integration.rs': rsaRs,
+    })).toEqual({
+      'src/fixtures/keys.rs': 'source', 'src/net/mocks.rs': 'test', 'src/testing/mod.rs': 'source', 'src/testing/support.rs': 'source', 'src/tests.rs': 'test', 'tests/integration.rs': 'test',
+    });
+
+    const rsaC = 'static void key(void) { RSA_generate_key_ex(k, 2048, e, 0); }\n';
+    expect(write({
+      'src/main.c': '#include "testing/keys.h"\n#include <test/system.h>\nint main(void) { return 0; }\n',
+      'include/testing/keys.h': rsaC,
+      'test/system.h': rsaC,
+      'tests/helpers.h': rsaC,
+      'src/app.cpp': '#include "mocks.hpp"\n',
+      'src/mocks/mocks.hpp': rsaC,
+    })).toEqual({ 'include/testing/keys.h': 'source', 'src/mocks/mocks.hpp': 'source', 'test/system.h': 'test', 'tests/helpers.h': 'test' });
   });
 
   it('never moves a file .pqc-scan.json sets to test', () => {

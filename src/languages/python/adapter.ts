@@ -1,5 +1,6 @@
 import type { Node, Parser } from 'web-tree-sitter';
 import type { LanguageAdapter } from '../../core/language.ts';
+import { pythonImports } from '../../core/imports.ts';
 import { ruleFindings } from '../../core/match.ts';
 import { LineReporter, indexRules } from '../../core/matcher.ts';
 import { createParser } from '../../core/tree-sitter.ts';
@@ -142,4 +143,5 @@ export const python: LanguageAdapter = {
   extensions: ['.py', '.pyw'],
   load: loadPython,
   scanSource,
+  importedFiles: (text, path, _name, known) => pythonImports(text, path, known),
 };

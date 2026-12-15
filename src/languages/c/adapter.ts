@@ -1,6 +1,7 @@
 import { Query } from 'web-tree-sitter';
 import type { Node, Parser } from 'web-tree-sitter';
 import type { LanguageAdapter } from '../../core/language.ts';
+import { cIncludes } from '../../core/imports.ts';
 import { lookup, ruleFindings } from '../../core/match.ts';
 import { argumentsOf, unreadableFindings } from '../../core/syntax.ts';
 import { callSitesIn, markWrapper } from '../../core/wrappers.ts';
@@ -171,6 +172,7 @@ export async function loadC(): Promise<void> {
 export const c: LanguageAdapter = {
   id: 'c',
   extensions: ['.c'],
+  importedFiles: (text, path, _name, known) => cIncludes(text, path, known),
   load: loadC,
   scanSource,
   callSites: (text) => callSitesIn(grammar().parser, blankDirectives(text)),
