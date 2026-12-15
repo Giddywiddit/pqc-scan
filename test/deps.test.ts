@@ -103,6 +103,59 @@ describe('other dependency files', () => {
   });
 });
 
+describe('Cargo crates without a registry source', () => {
+  const registry = 'source = "registry+https://github.com/rust-lang/crates.io-index"';
+  const lock = [
+    '[[package]]\nname = "app"\nversion = "0.1.0"\ndependencies = ["ring", "rsa", "p256"]',
+    '[[package]]\nname = "ring"\nversion = "0.17.8"',
+    '[[package]]\nname = "rsa"\nversion = "0.9.6"',
+    '[[package]]\nname = "p256"\nversion = "0.13.2"',
+    `[[package]]\nname = "sha2"\nversion = "0.10.8"\n${registry}`,
+  ].join('\n\n');
+  const project = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), 'pqc-cargo-'));
+    for (const [file, text] of Object.entries({ 'Cargo.lock': lock, ...files })) {
+      mkdirSync(join(dir, file, '..'), { recursive: true });
+      writeFileSync(join(dir, file), text);
+    }
+    return scan(dir, loadRules()).filter((item) => item.file === 'Cargo.lock').map((item) => `${item.package!.name}: ${item.note!.split(' (')[0]}`);
+  };
+
+  it('leaves out the workspace\'s own crates, and lists vendored and outside path dependencies', () => {
+    expect(project({
+      'Cargo.toml': '[package]\nname = "app"\nversion = "0.1.0"\n\n[dependencies]\nring = { path = "crates/ring" }\n',
+      // The project's own crate that happens to be called ring (as in ring's own repository).
+      'crates/ring/Cargo.toml': '[package]\nname = "ring"\nversion = "0.17.8"\n',
+      'vendor/rsa/Cargo.toml': '[package]\r\nname = "rsa"\r\nversion = "0.9.6"\r\n',
+      // p256 comes from a path outside the scanned folder: no Cargo.toml for it here.
+    })).toEqual([
+      'rsa: A crate vendored in vendor/rsa, used as a path dependency',
+      'p256: A path dependency from outside the scanned folder, so its source is not scanned',
+    ]);
+  });
+
+  it('finds the workspace\'s crates from a nested lockfile, and keeps a published version apart from the local one', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pqc-cargo-'));
+    const files: Record<string, string> = {
+      'Cargo.lock': `[[package]]\nname = "rustls"\nversion = "0.24.0-dev"\n\n[[package]]\nname = "rustls"\nversion = "0.23.0"\n${registry}\n`,
+      'rustls/Cargo.toml': '[package]\nname = "rustls"\nversion = "0.24.0-dev"\n',
+      'fuzz/Cargo.lock': '[[package]]\nname = "fuzz"\nversion = "0.0.0"\ndependencies = ["rustls"]\n\n[[package]]\nname = "rustls"\nversion = "0.24.0-dev"\n',
+      'vendor/rustls/Cargo.toml': '[package]\nname = "rustls"\n',
+    };
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(dir, file, '..'), { recursive: true });
+      writeFileSync(join(dir, file), text);
+    }
+    const found = scan(dir, loadRules()).filter((item) => item.scope === 'dependency');
+    expect(found.map((item) => `${item.file} ${item.package!.versions.join(',')}`)).toEqual(['Cargo.lock 0.23.0']);
+  });
+
+  it('does not take a crate in build output for the project\'s own', () => {
+    expect(project({ 'target/package/ring/Cargo.toml': '[package]\nname = "ring"\n', 'crates/rsa/Cargo.toml': '[package]\nname = "rsa"\n', 'crates/p/Cargo.toml': '[package]\nname = "p256"\n' }))
+      .toEqual(['ring: A path dependency from outside the scanned folder, so its source is not scanned']);
+  });
+});
+
 describe('dependencies in a scan', () => {
   const project = () => {
     const dir = mkdtempSync(join(tmpdir(), 'pqc-deps-'));
