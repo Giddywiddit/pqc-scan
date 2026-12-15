@@ -55,6 +55,14 @@ describe('--cbom', () => {
       `${component.name} ${component.cryptoProperties.algorithmProperties.primitive} level=${component.cryptoProperties.algorithmProperties.nistQuantumSecurityLevel ?? '-'} lines=${component.evidence.occurrences.map((item) => item.line).join(',')} ${component.properties.map((item) => item.value).join(',')}`);
     expect(summary).toEqual(['RSA pke level=0 lines=2,4 vulnerable,source', 'SHA-256 hash level=2 lines=3 observed-resistant,source', 'Unresolved unknown level=- lines=5 unresolved,source']);
   });
+
+  it('keeps an RSA signing key apart from RSA encryption, and says which occurrences are in test code', () => {
+    const at = (file: string, category: Finding['category'], scope: Finding['scope']): Finding => ({ ruleId: 'r', file, line: 1, algorithm: 'RSA', category, status: 'vulnerable', trace: [], note: 'n', scope });
+    const bom = toCbom([at('tls://example.com:443', 'signature', undefined), at('src/a.ts', 'keygen', 'source'), at('test/b.ts', 'keygen', 'test')], '/tmp/project') as { components: { 'bom-ref': string; cryptoProperties: { algorithmProperties: { primitive: string } }; evidence: { occurrences: { additionalContext?: string }[] } }[] };
+    expect(validate(bom), JSON.stringify(validate.errors?.slice(0, 3))).toBe(true);
+    expect(bom.components.map((item) => `${item['bom-ref']} ${item.cryptoProperties.algorithmProperties.primitive} ${item.evidence.occurrences.map((occurrence) => occurrence.additionalContext).join('|')}`))
+      .toEqual(['crypto/algorithm/rsa pke n|[test] n', 'crypto/algorithm/rsa-signature signature n']);
+  });
 });
 
 it('ships the CycloneDX registry the CBOM output reads', () => {
