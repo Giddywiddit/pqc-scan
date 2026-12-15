@@ -56,7 +56,7 @@ The exit status is 1 when anything is vulnerable, needs review or is unresolved.
 
 ## Test, vendored and dependency code
 
-Every finding is labelled `source`, `test`, `vendored` or `dependency`, from its path, git submodules, licence files and (in JavaScript and TypeScript) what production code imports. A `.pqc-scan.json` file can override the labels. `--exclude` drops a label and says how many findings it left out ([details](docs/scope.md)).
+Every finding is labelled `source`, `test`, `vendored` or `dependency`, from its path, git submodules, licence files and what production code imports. A `.pqc-scan.json` file can override the labels. `--exclude` drops a label and says how many findings it left out ([details](docs/scope.md)).
 
 Lockfiles (npm, PyPI, Go, Cargo) are read for the cryptography libraries they install ([details](rules/deps/README.md)).
 

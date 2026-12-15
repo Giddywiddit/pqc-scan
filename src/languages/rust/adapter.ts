@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { Query } from 'web-tree-sitter';
 import type { Node, Parser } from 'web-tree-sitter';
 import type { LanguageAdapter } from '../../core/language.ts';
+import { rustModuleDeclarations, rustModules } from '../../core/imports.ts';
 import { lookup as lookupValue, ruleFindings } from '../../core/match.ts';
 import { type NameIndex, LineReporter, indexRules } from '../../core/matcher.ts';
 import { argumentsOf, escape, hasAncestor, segments, unreadableFindings } from '../../core/syntax.ts';
@@ -264,9 +266,36 @@ function testRanges(root: Node): [number, number][] {
   });
 }
 
+/**
+ * Files compiled only for tests: declared as modules only under `#[cfg(test)]` (`#[cfg(test)] mod tests;` puts
+ * `tests.rs` in test builds only), and the modules those files declare in turn, unless production code declares them
+ * too. Their findings are marked as test code, as findings inside a `#[cfg(test)]` block are.
+ */
+function markTestOnlyModules(files: { name: string; path: string; findings: Finding[] }[]): void {
+  const known = new Set(files.map((item) => item.path));
+  const declarations = new Map(files.map((item) => [item.path, rustModuleDeclarations(readFileSync(item.path, 'utf8'), item.path, known)] as const));
+  // Every file that production code reaches: declared without #[cfg(test)] by a file that is itself reached, starting
+  // from files no one declares (lib.rs, main.rs, binaries, and files whose declaration was not found).
+  const declared = new Set([...declarations.values()].flat().map((item) => item.file));
+  const reached = new Set(files.map((item) => item.path).filter((path) => !declared.has(path)));
+  const queue = [...reached];
+  while (queue.length > 0) {
+    for (const { file, test } of declarations.get(queue.pop()!) ?? []) {
+      if (test || reached.has(file)) continue;
+      reached.add(file);
+      queue.push(file);
+    }
+  }
+  for (const item of files) {
+    if (reached.has(item.path)) continue;
+    item.findings = item.findings.map((entry) => ({ ...entry, scope: 'test' as const, trace: [...entry.trace, { note: 'In a module declared only under #[cfg(test)], so compiled only for tests.' }] }));
+  }
+}
+
 export const rust: LanguageAdapter = {
   id: 'rust',
   extensions: ['.rs'],
+  importedFiles: (text, path, _name, known) => rustModules(text, path, known),
   async load() {
     parser ??= await createParser('rust');
     query ??= new Query(parser.language!, `
@@ -281,5 +310,6 @@ export const rust: LanguageAdapter = {
       (ERROR) @error`);
   },
   scanSource,
+  finish: markTestOnlyModules,
   callSites: (text) => callSitesIn(parser!, text),
 };

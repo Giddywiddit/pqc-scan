@@ -42,6 +42,11 @@ export interface LanguageAdapter {
    * `root` is the scanned folder, or undefined when a single file is scanned.
    */
   finish?(files: { name: string; path: string; findings: Finding[] }[], root: string | undefined): void;
+  /**
+   * Optional: the scanned files (`known`, full paths) that one file imports. Used only to tell whether test-looking code
+   * is imported by production code (core/scope.ts), for languages without `localImports`.
+   */
+  importedFiles?(text: string, path: string, name: string, known: ReadonlySet<string>): string[];
   /** Optional. Together these enable the cross-file wrapper report for this language. */
   localImports?(text: string, file: string): ImportRef[];
   resolveImport?(from: string, specifier: string, known: ReadonlySet<string>): string | undefined;

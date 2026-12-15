@@ -1,6 +1,7 @@
 import { Query } from 'web-tree-sitter';
 import type { Node, Parser } from 'web-tree-sitter';
 import type { LanguageAdapter } from '../../core/language.ts';
+import { cIncludes } from '../../core/imports.ts';
 import { LineReporter } from '../../core/matcher.ts';
 import { argumentsOf, escape, hasAncestor, segments, unreadableBytes, unreadableFindings } from '../../core/syntax.ts';
 import { createParser } from '../../core/tree-sitter.ts';
@@ -209,6 +210,7 @@ function scanSource(text: string, file: string, rules: ModuleRules[]): Finding[]
 export const cpp: LanguageAdapter = {
   id: 'cpp',
   extensions: ['.cpp', '.cc', '.cxx', '.c++', '.h', '.hpp', '.hh', '.hxx', '.h++'],
+  importedFiles: (text, path, _name, known) => cIncludes(text, path, known),
   alsoUsesRulesOf: ['c'],
   async load() {
     await loadC();

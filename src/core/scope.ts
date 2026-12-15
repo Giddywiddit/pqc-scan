@@ -14,6 +14,7 @@ const VENDORED_FOLDERS = new Set(['vendor', 'vendored', 'third_party', 'third-pa
 // (src/external/payments.ts). A file under one is vendored only when the folder just below the name has its own licence.
 const MAYBE_VENDORED_FOLDERS = new Set(['external', 'extern', 'deps']);
 const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', '__mocks__', '__fixtures__', 'spec', 'specs', 'testdata', 'fixtures', 'mocks', 'e2e',
+  'regress', 'unittests', 'unit_tests', 'unit-tests',
   'testing', 'testutil', 'testutils', 'test-utils', 'test_utils', 'test-helpers', 'test_helpers', 'testhelpers']);
 // foo.test.ts, foo.spec.js, foo_test.go, foo_test.py, test_foo.py, conftest.py, foo_test.cpp, foo_tests.rs.
 const TEST_FILE = /(\.(test|spec)\.[cm]?[jt]sx?$)|(_tests?\.(go|py|rs|c|cc|cpp|cxx)$)|(^test_.*\.py$)|(^conftest\.py$)/;
@@ -143,28 +144,30 @@ export function scopeOf(file: string, context?: ScopeContext): Scope {
 
 /**
  * Files that look like test code by their path but that production code imports, directly or through other such files:
- * they ship, so they count as source. Only for languages whose adapter resolves local imports, and never for a file
- * that `.pqc-scan.json` sets to test.
+ * they ship, so they count as source. Only for languages whose adapter resolves local imports (`importedFiles`, or
+ * `localImports` with `resolveImport`), and never for a file that `.pqc-scan.json` sets to test.
  */
 export function importedByProduction(files: ImportingFile[], scopes: Map<string, string>, context: ScopeContext): Set<string> {
   const promoted = new Set<string>();
-  for (const adapter of new Set(files.map((item) => item.adapter))) {
-    if (!adapter.localImports || !adapter.resolveImport) continue;
-    const own = files.filter((item) => item.adapter === adapter);
-    const candidate = (item: ImportingFile) => scopes.get(item.name) === 'test' && !configuredScope(item.name, context);
-    // Only worth reading imports when some test-looking file has a finding.
-    if (!own.some((item) => candidate(item) && item.findings.length > 0)) continue;
-    const byPath = new Map(own.map((item) => [item.path, item] as const));
-    const known = new Set(byPath.keys());
-    const queue = own.filter((item) => scopes.get(item.name) === 'source' && !isTooLarge(item.findings));
-    while (queue.length > 0) {
-      const item = queue.pop()!;
-      for (const { specifier } of adapter.localImports(item.text || readFileSync(item.path, 'utf8'), item.name)) {
-        const target = byPath.get(adapter.resolveImport(item.path, specifier, known) ?? '');
-        if (!target || !candidate(target) || promoted.has(target.name) || isTooLarge(target.findings)) continue;
-        promoted.add(target.name);
-        queue.push(target);
-      }
+  const candidate = (item: ImportingFile) => scopes.get(item.name) === 'test' && !configuredScope(item.name, context);
+  // Only worth reading imports when some test-looking file has a finding.
+  if (!files.some((item) => candidate(item) && item.findings.length > 0)) return promoted;
+  const importsOf = (adapter: LanguageAdapter) => adapter.importedFiles ?? (adapter.localImports && adapter.resolveImport
+    ? (text: string, path: string, name: string, known: ReadonlySet<string>) => adapter.localImports!(text, name).map(({ specifier }) => adapter.resolveImport!(path, specifier, known) ?? '')
+    : undefined);
+  // Across languages: a C file's #include names a header that the C++ reader reads (.h files can hold either).
+  const byPath = new Map(files.map((item) => [item.path, item] as const));
+  const known = new Set(byPath.keys());
+  const queue = files.filter((item) => scopes.get(item.name) === 'source' && importsOf(item.adapter) && !isTooLarge(item.findings));
+  while (queue.length > 0) {
+    const item = queue.pop()!;
+    const read = importsOf(item.adapter);
+    if (!read) continue;
+    for (const imported of read(item.text || readFileSync(item.path, 'utf8'), item.path, item.name, known)) {
+      const target = byPath.get(imported);
+      if (!target || !candidate(target) || promoted.has(target.name) || isTooLarge(target.findings)) continue;
+      promoted.add(target.name);
+      queue.push(target);
     }
   }
   return promoted;
