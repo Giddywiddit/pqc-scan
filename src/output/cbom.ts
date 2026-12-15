@@ -59,10 +59,10 @@ const PRIMITIVES: [RegExp, Primitive][] = [
   [/^(AES(-\d+)?-(KW|KWP)$)/, 'key-wrap'],
   [/^(AES|DES|3DES|Blowfish|CAST5|CBC$|CTR$|ECB$)/, 'block-cipher'],
   [/^(RC4|ChaCha20|Salsa20)$/, 'stream-cipher'],
-  [/(ML-KEM|Kyber|FrodoKEM|McEliece|X-Wing|MLKEM|mlkem|DHKEM)/, 'kem'],
+  [/(ML-KEM|Kyber|FrodoKEM|McEliece|X-Wing|MLKEM|mlkem|DHKEM|^HQC|^sntrup)/, 'kem'],
   [/^(X25519|X448|ECDH|DH$|ECDH\/DH$)/, 'key-agree'],
   [/^(RSA-OAEP|ElGamal|ECIES|RSA)$/, 'pke'],
-  [/^(DSA|ECDSA|Ed25519|Ed448|EdDSA|ML-DSA|Dilithium|SLH-DSA|SPHINCS\+|XMSS|LMS|HSS\/LMS|BLS|RSA-PSS|RSA\/ECDSA|GOST R 34\.10|SM2|ECGDSA|ECKCDSA|Rabin)/, 'signature'],
+  [/^(DSA|ECDSA|Ed25519|Ed448|EdDSA|ML-DSA|Dilithium|SLH-DSA|SPHINCS\+|Falcon|XMSS|LMS|HSS\/LMS|BLS|RSA-PSS|RSA\/ECDSA|GOST R 34\.10|SM2|ECGDSA|ECKCDSA|Rabin)/, 'signature'],
   // An elliptic-curve key (EC-P-256) can sign or agree on keys; which one is not known from where it is made.
   [/^EC(-|$)/, 'unknown'],
 ];
@@ -153,28 +153,34 @@ function libraryComponents(findings: Finding[]): object[] {
  * listed in lockfiles are library components with a package URL.
  */
 export function toCbom(findings: Finding[], target: string): object {
+  // A key type used to sign (an RSA or EC server certificate) is its own component, with the signature primitive, apart
+  // from the same name used to encrypt or agree on keys.
+  const signing = (item: Finding) => item.category === 'signature' && !!item.algorithm && ['pke', 'key-agree', 'unknown'].includes(algorithmProperties(item.algorithm, false).primitive);
   const groups = new Map<string, Finding[]>();
   for (const item of findings.filter((finding) => !finding.package)) {
-    const name = item.algorithm ?? 'Unresolved';
-    if (!groups.has(name)) groups.set(name, []);
-    groups.get(name)!.push(item);
+    const key = `${item.algorithm ?? 'Unresolved'}${signing(item) ? '\u0000signature' : ''}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(item);
   }
-  const components = [...groups].sort(([left], [right]) => left.localeCompare(right)).map(([name, items]) => {
+  const components = [...groups].sort(([left], [right]) => left.localeCompare(right)).map(([key, items]) => {
+    const [name, use] = key.split('\u0000');
     const statuses = [...new Set(items.map((item) => item.status))].sort();
+    const properties = name === 'Unresolved' ? { primitive: 'unknown' as const } : algorithmProperties(name, statuses.includes('vulnerable'));
     return {
       type: 'cryptographic-asset',
-      'bom-ref': `crypto/algorithm/${slug(name)}`,
+      'bom-ref': `crypto/algorithm/${slug(name)}${use ? `-${use}` : ''}`,
       name,
       cryptoProperties: {
         assetType: 'algorithm',
-        algorithmProperties: name === 'Unresolved' ? { primitive: 'unknown' } : algorithmProperties(name, statuses.includes('vulnerable')),
+        algorithmProperties: use ? { ...properties, primitive: 'signature' } : properties,
       },
       evidence: {
-        occurrences: items.map((item) => ({
-          location: item.file.split('\\').join('/'),
-          line: item.line,
-          ...(item.note ? { additionalContext: item.note } : {}),
-        })),
+        // Each occurrence says when it is in test, vendored or dependency code, since the scope properties below are
+        // for the component as a whole.
+        occurrences: items.map((item) => {
+          const context = [item.scope && item.scope !== 'source' ? `[${item.scope}]` : '', item.note ?? ''].filter(Boolean).join(' ');
+          return { location: item.file.split('\\').join('/'), line: item.line, ...(context ? { additionalContext: context } : {}) };
+        }),
       },
       properties: [
         ...statuses.map((status) => ({ name: 'pqc-scan:status', value: status })),
