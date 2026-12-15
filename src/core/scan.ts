@@ -1,9 +1,10 @@
 import { readFileSync, statSync } from 'node:fs';
 import { basename, extname, relative, sep } from 'node:path';
-import { ESCAPING_REFERENCE_RULE_ID, TOO_LARGE_RULE_ID, UNRESOLVED_ALGORITHM_NOTE, finding, isTooLarge } from './finding.ts';
+import { ESCAPING_REFERENCE_RULE_ID, TOO_LARGE_RULE_ID, UNPARSED_RULE_ID, UNRESOLVED_ALGORITHM_NOTE, finding, isUnread } from './finding.ts';
 import { includedFiles } from './includes.ts';
 import type { LanguageAdapter } from './language.ts';
 import type { Finding, FunctionInfo, ModuleRules } from './types.ts';
+import { markHybridHalves } from './hybrid.ts';
 import { importedByProduction, scopeContext, scopeOf } from './scope.ts';
 import { sourceFiles } from './walk.ts';
 import { escape } from './syntax.ts';
@@ -61,46 +62,25 @@ export function unreadableFinding(name: string): Finding {
   return finding(name, 1, 'path-unreadable', 'unknown', null, 'unresolved', 'Not scanned: pqc-scan could not read this file or folder (no permission). Check it by hand, or scan it with access.');
 }
 
-/** The findings in one file. */
+/**
+ * The findings in one file. A file its parser cannot read, such as generated code nested thousands of levels deep, is
+ * reported as not scanned rather than stopping the whole scan.
+ */
 export function scanFile(file: PlannedFile, rulesFor: Map<LanguageAdapter, ModuleRules[]>, maxBytes = DEFAULT_MAX_FILE_BYTES): Finding[] {
   const bytes = statSync(file.path).size;
   if (bytes > maxBytes) return [tooLargeFinding(file.name, bytes, maxBytes)];
-  return file.adapter.scanSource(readFileSync(file.path, 'utf8'), file.name, rulesFor.get(file.adapter)!);
+  const text = readFileSync(file.path, 'utf8');
+  try {
+    return file.adapter.scanSource(text, file.name, rulesFor.get(file.adapter)!);
+  } catch (error) {
+    return [unparsedFinding(file.name, error)];
+  }
 }
 
-// Post-quantum KEMs, and the classical key exchanges that hybrid schemes pair them with (X25519 in X25519MLKEM768 and
-// X-Wing, P-256 in SecP256r1MLKEM768).
-const POST_QUANTUM_KEM = /ML-KEM|X-Wing|Kyber|HQC|sntrup|McEliece|FrodoKEM/i;
-const CLASSICAL_KEY_EXCHANGE = /^(X25519|X448|EC|ECDH(-P-\d+)?|DH)$/;
-// Config files have their own rule for a classical group listed after a post-quantum one (core/key-exchange.ts).
-const CONFIG_ADAPTERS = new Set(['tls', 'ssh', 'deps']);
-
-/**
- * In a code file that also uses a post-quantum KEM, a classical key exchange is likely the other half of a hybrid (as
- * in OpenSSH's and Paramiko's mlkem768x25519-sha256), which is not a risk on its own. It is reported for review, with
- * the reason, instead of as vulnerable. In the same function as the KEM it is almost certainly the hybrid half; in
- * another function it may also be a classical-only path. Whether the two shared secrets are really combined is not
- * checked (that needs data flow), so it stays review either way.
- */
-export function markHybridHalves(adapter: LanguageAdapter, findings: Finding[], text: () => string): Finding[] {
-  if (CONFIG_ADAPTERS.has(adapter.id)) return findings;
-  const kems = findings.filter((item) => item.status === 'observed-resistant' && item.algorithm && POST_QUANTUM_KEM.test(item.algorithm));
-  const classical = (item: Finding) => item.status === 'vulnerable' && (item.category === 'key-exchange' || item.category === 'keygen') && !!item.algorithm && CLASSICAL_KEY_EXCHANGE.test(item.algorithm);
-  if (kems.length === 0 || !findings.some(classical)) return findings;
-  const functions = adapter.functionLines?.(text()) ?? [];
-  // The innermost function around a line, as `first:last`, or undefined outside any function.
-  const functionAt = (line: number) => functions.filter(([first, last]) => first <= line && line <= last)
-    .sort(([first, last], [otherFirst, otherLast]) => (last - first) - (otherLast - otherFirst))
-    .map(([first, last]) => `${first}:${last}`)[0];
-  return findings.map((item) => {
-    if (!classical(item)) return item;
-    const where = functionAt(item.line);
-    const partner = where ? kems.find((kem) => functionAt(kem.line) === where) : undefined;
-    const note = partner
-      ? `In the same function as ${partner.algorithm} (line ${partner.line}), so this is the classical half of a hybrid key exchange, which stays secure while either half holds. Check that the two shared secrets are combined, for example hashed together.`
-      : `This file also uses ${kems[0].algorithm} (line ${kems[0].line}), in another function: this may be the classical half of a hybrid key exchange, which stays secure while either half holds, or a classical-only path. Check which.`;
-    return { ...item, status: 'needs-review', note };
-  });
+/** The finding for a file its parser could not read: reported, not skipped, so it cannot hide anything. */
+export function unparsedFinding(name: string, error: unknown): Finding {
+  const why = error instanceof RangeError ? 'it is nested too deeply for the parser' : `the parser failed: ${error instanceof Error ? error.message : String(error)}`;
+  return finding(name, 1, UNPARSED_RULE_ID, 'unknown', null, 'unresolved', `Not scanned: ${why}. Check it by hand.`);
 }
 
 /** Adds the cross-file findings to the per-file findings (in plan order) and returns them all. */
@@ -109,7 +89,7 @@ export function finishScan(root: string | undefined, files: PlannedFile[], findi
   if (root) addWrapperFindings(scanned);
   addCallsToWrappers(scanned, rules, prefetched);
   for (const item of scanned) item.findings = markHybridHalves(item.adapter, item.findings, () => readFileSync(item.path, 'utf8'));
-  for (const adapter of new Set(scanned.map((item) => item.adapter))) adapter.finish?.(scanned.filter((item) => item.adapter === adapter && !isTooLarge(item.findings)), root);
+  for (const adapter of new Set(scanned.map((item) => item.adapter))) adapter.finish?.(scanned.filter((item) => item.adapter === adapter && !isUnread(item.findings)), root);
   // The wrapper marks are only for the step above; they are not part of a finding as reported.
   const context = scopeContext(root);
   const scopes = new Map(scanned.map((item) => [item.name, scopeOf(item.name, context)] as const));
@@ -153,7 +133,16 @@ export function wrapperCallerFiles(files: PlannedFile[], findings: Finding[][], 
   }));
   if (names.size === 0) return [];
   const called = new RegExp(`(?<![\\w$])(?:${[...names].map(escape).join('|')})\\s*\\(`);
-  return files.flatMap((file, index) => (file.adapter.callSites && !isTooLarge(findings[index]) && called.test(readFileSync(file.path, 'utf8')) ? [index] : []));
+  return files.flatMap((file, index) => (file.adapter.callSites && !isUnread(findings[index]) && called.test(readFileSync(file.path, 'utf8')) ? [index] : []));
+}
+
+/** The calls in a file, or none if its parser fails on it: the file's own findings stand, only wrappers are not followed into it. */
+export function safeCallSites(adapter: LanguageAdapter, text: string): CallSite[] {
+  try {
+    return adapter.callSites!(text);
+  } catch {
+    return [];
+  }
 }
 
 function addCallsToWrappers(files: ScannedFile[], rules: ModuleRules[], prefetched?: ReadonlyMap<string, CallSite[]>): void {
@@ -175,7 +164,7 @@ function addCallsToWrappers(files: ScannedFile[], rules: ModuleRules[], prefetch
     const text = texts.get(item)!;
     if (!called.test(text)) return [];
     texts.delete(item);
-    sites.set(item, item.adapter.callSites!(text));
+    sites.set(item, safeCallSites(item.adapter, text));
     return sites.get(item)!;
   };
   for (const language of new Set(files.map((item) => item.adapter))) {
@@ -183,7 +172,7 @@ function addCallsToWrappers(files: ScannedFile[], rules: ModuleRules[], prefetch
     const marks = files.filter((item) => item.adapter === language)
       .flatMap((item) => item.findings.flatMap((finding) => (finding.wrapper && !ruleFunctions.has(definedAs(finding.wrapper.function)) ? [{ ...finding.wrapper, language: language.id }] : [])));
     if (marks.length === 0) continue;
-    const callers = files.filter((item) => item.adapter.callSites && !isTooLarge(item.findings)
+    const callers = files.filter((item) => item.adapter.callSites && !isUnread(item.findings)
       && (item.adapter === language || item.adapter.alsoUsesRulesOf?.includes(language.id)));
     const { findings: added, callers: summary } = wrapperResult(marks, rulesById, (names) => {
       // One search per round for any of the names followed by `(`, so files that never call them are not parsed.
@@ -222,7 +211,7 @@ function addWrapperFindings(files: ScannedFile[]): void {
     for (const item of own) item.text = readFileSync(item.path, 'utf8');
     const known = new Set(own.map((item) => item.path));
     const bearing = new Map(own.map((item) => [item.path, item.findings.filter(isDynamic).length] as const).filter(([, count]) => count > 0));
-    for (const item of own) {
+    for (const item of own.filter((file) => !isUnread(file.findings))) {
       const reported = new Set<string>();
       for (const { specifier, line } of adapter.localImports(item.text, item.name)) {
         const resolved = adapter.resolveImport(item.path, specifier, known);

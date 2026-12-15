@@ -32,6 +32,7 @@ function scanSource(text: string, file: string, rules: ModuleRules[]): Finding[]
 
 export const ssh: LanguageAdapter = {
   id: 'ssh',
+  config: true,
   extensions: [],
   // sshd_config, ssh_config, and the files in sshd_config.d/ or ssh_config.d/ they include.
   paths: /(^|\/)sshd?_config$|(^|\/)sshd?_config\.d\/[^/]+$/,

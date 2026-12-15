@@ -52,7 +52,7 @@ Each finding is one of:
 | `--tls-log <file>` | Counts the key exchange real clients used, from an access log. |
 | `--exclude test,vendored,dependency` | Leaves those findings out of every output and the exit status. |
 
-The exit status is 1 when anything is vulnerable, needs review or is unresolved. There is a [GitHub Action](docs/github-action.md).
+The exit status is 1 when anything is vulnerable, needs review or is unresolved, and 2 when the scan could not run. There is a [GitHub Action](docs/github-action.md).
 
 ## Test, vendored and dependency code
 

@@ -15,6 +15,11 @@ export interface LanguageAdapter {
   id: string;
   /** Rule folders to read besides its own, such as C's for C++, which calls the same C libraries. */
   alsoUsesRulesOf?: readonly string[];
+  /**
+   * Optional: true for an adapter that reads settings or lockfiles rather than code (`tls`, `ssh`, `deps`). Checks that
+   * are about code, such as telling the classical half of a hybrid key exchange (core/hybrid.ts), skip its files.
+   */
+  config?: boolean;
   /** File extensions this adapter reads, with the leading dot. */
   extensions: readonly string[];
   /**
@@ -49,7 +54,7 @@ export interface LanguageAdapter {
   importedFiles?(text: string, path: string, name: string, known: ReadonlySet<string>): string[];
   /**
    * Optional: the first and last line of each function (and method, closure) in a file, so two findings can be told to
-   * be in the same function (see markHybridHalves in core/scan.ts).
+   * be in the same function (see core/hybrid.ts).
    */
   functionLines?(text: string): [number, number][];
   /** Optional. Together these enable the cross-file wrapper report for this language. */

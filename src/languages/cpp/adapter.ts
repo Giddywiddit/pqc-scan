@@ -1,13 +1,12 @@
 import { Query } from 'web-tree-sitter';
 import type { Node, Parser } from 'web-tree-sitter';
 import type { LanguageAdapter } from '../../core/language.ts';
-import { cIncludes } from '../../core/imports.ts';
 import { LineReporter } from '../../core/matcher.ts';
 import { argumentsOf, escape, hasAncestor, segments, unreadableBytes, unreadableFindings } from '../../core/syntax.ts';
 import { createParser, nodeLines } from '../../core/tree-sitter.ts';
 import type { Finding, ModuleRules, Rule } from '../../core/types.ts';
 import { callSitesIn } from '../../core/wrappers.ts';
-import { type CLookup, blankDirectives, callFindings, cLookupFor, grammar as cGrammar, loadC, passes, scanCTree } from '../c/api.ts';
+import { type CLookup, blankDirectives, callFindings, cIncludes, cLookupFor, grammar as cGrammar, loadC, passes, scanCTree } from '../c/api.ts';
 
 let parser: Parser | undefined;
 let query: Query | undefined;

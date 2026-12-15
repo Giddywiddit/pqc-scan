@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { isTooLarge } from './finding.ts';
+import { isUnread } from './finding.ts';
 import type { LanguageAdapter } from './language.ts';
 import type { Finding, Scope } from './types.ts';
 
@@ -158,14 +158,14 @@ export function importedByProduction(files: ImportingFile[], scopes: Map<string,
   // Across languages: a C file's #include names a header that the C++ reader reads (.h files can hold either).
   const byPath = new Map(files.map((item) => [item.path, item] as const));
   const known = new Set(byPath.keys());
-  const queue = files.filter((item) => scopes.get(item.name) === 'source' && importsOf(item.adapter) && !isTooLarge(item.findings));
+  const queue = files.filter((item) => scopes.get(item.name) === 'source' && importsOf(item.adapter) && !isUnread(item.findings));
   while (queue.length > 0) {
     const item = queue.pop()!;
     const read = importsOf(item.adapter);
     if (!read) continue;
     for (const imported of read(item.text || readFileSync(item.path, 'utf8'), item.path, item.name, known)) {
       const target = byPath.get(imported);
-      if (!target || !candidate(target) || promoted.has(target.name) || isTooLarge(target.findings)) continue;
+      if (!target || !candidate(target) || promoted.has(target.name) || isUnread(target.findings)) continue;
       promoted.add(target.name);
       queue.push(target);
     }

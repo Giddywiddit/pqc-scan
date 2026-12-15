@@ -15,7 +15,7 @@ const DIRECTIVES: Directive[] = [
   { pattern: /^\s*(?:(?:proxy|grpc|uwsgi)_)?ssl_conf_command\s+(?:groups|curves)\s+([^;#]+)/i, software: 'nginx' }, // via OpenSSL
   { pattern: /^\s*SSLOpenSSLConfCmd\s+(?:groups|curves)\s+([^#]+)/i, software: 'apache' },
   { pattern: /^\s*ssl-default-(?:bind|server)-curves\s+(\S+)/i, software: 'haproxy' }, // HAProxy global
-  { pattern: /^\s*(?:bind|server|default-server)\s.*?\scurves\s+(\S+)/i, software: 'haproxy' }, // HAProxy bind or server option
+  { pattern: /^\s*(?:bind|server|default-server)\s+(?!=).*?\scurves\s+(\S+)/i, software: 'haproxy' }, // HAProxy bind or server option, not an INI `server = ...`
   { pattern: /^\s*(?:groups|curves)\s*=\s*([^#]+)/i, software: 'openssl', generic: true }, // openssl.cnf
   { pattern: /^\s*["']?ssl-ecdh-curve["']?\s*:\s*["']?([^"'#\n]+)/i }, // Kubernetes ingress-nginx ConfigMap
   { pattern: /jdk\.tls\.namedGroups\s*[=:]\s*["']?([^"'\s]+)/ }, // Java, as a -D system property anywhere (scripts, Dockerfiles, manifests)
@@ -77,6 +77,7 @@ const INCLUDE = /^\s*(?:include\s+([^;\s]+)\s*;|Include(?:Optional)?\s+"?([^"\s]
 
 export const tls: LanguageAdapter = {
   id: 'tls',
+  config: true,
   // Templates too: nginx's Docker image reads templates/*.conf.template, and Ansible, Chef and Helm render .j2, .erb and .tpl.
   extensions: ['.conf', '.cnf', '.cfg', '.inc', '.yaml', '.yml', '.toml', '.json', '.caddyfile', '.sh', '.env', '.template', '.tmpl', '.tpl', '.j2', '.jinja', '.jinja2', '.erb'],
   paths: new RegExp(`${CONFIG_FOLDERS.source}|(^|/)(Caddyfile|Dockerfile|jvm\\.options)$`),

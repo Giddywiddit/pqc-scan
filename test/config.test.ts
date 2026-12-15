@@ -49,6 +49,9 @@ describe('config formats without comments', () => {
     expect(groups('sssd.conf', '[sssd]\ngroups = wheel')).toEqual([]);
     expect(groups('openssl.conf', 'Groups = X25519MLKEM768:X25519')).toEqual(['1 X25519MLKEM768 observed-resistant', '1 X25519 needs-review']);
     expect(groups('openssl.cnf', 'Groups = X25519MLKEM768:brainpoolP160r1')).toEqual(['1 X25519MLKEM768 observed-resistant', '1 - unresolved']);
+    // An INI assignment whose value happens to say "Curves" (OpenSSL's own test configs) is not HAProxy's `server ... curves`.
+    expect(groups('20-cert-select.cnf', 'server = 25-Ed25519 CipherString and Curves Selection-server')).toEqual([]);
+    expect(groups('haproxy.cfg', '  server web1 10.0.0.1:443 ssl curves X25519MLKEM768:X25519')).toEqual(['1 X25519MLKEM768 observed-resistant', '1 X25519 needs-review']);
   });
 
   it('reads templates, and reports groups filled in from a variable once, as unresolved', () => {

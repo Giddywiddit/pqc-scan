@@ -20,9 +20,9 @@ Every group in the list is reported, from `groups.yaml`:
 
 | Groups | Status |
 |---|---|
-| X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM512/768/1024 | Observed-resistant |
+| X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM512/768/1024, and the other registered hybrids (SecP256r1MLKEM512, MLKEM512X25519, MLKEM1024X448, curveSM2MLKEM768) | Observed-resistant |
 | X25519Kyber768Draft00 and the other pre-standard Kyber hybrids | Review |
-| X25519, X448, P-256, P-384, P-521 (also as prime256v1, secp256r1, CurveP256 ...), the brainpool curves, secp256k1, ffdhe | Vulnerable |
+| X25519, X448, P-256, P-384, P-521 (also as prime256v1, secp256r1, CurveP256 ...), the brainpool curves, secp256k1, curveSM2, ffdhe, and the legacy curves RFC 8422 deprecates (sect163k1 ... sect571r1, secp160k1 ... secp224r1) | Vulnerable |
 | `DEFAULT` (OpenSSL), `auto` (nginx) | Unresolved: depends on the OpenSSL version |
 | Anything else | Unresolved |
 

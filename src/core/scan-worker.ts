@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { parentPort, workerData } from 'node:worker_threads';
 import type { Job, Reply } from './parallel.ts';
-import { loadLanguages, rulesByAdapter, scanFile } from './scan.ts';
+import { loadLanguages, rulesByAdapter, safeCallSites, scanFile } from './scan.ts';
 import type { ModuleRules } from './types.ts';
 import { languages } from '../languages/index.ts';
 
@@ -14,7 +14,7 @@ port.on('message', async ({ kind, index, path, name, language, maxBytes }: Job) 
   await ready;
   try {
     const adapter = languages.find((candidate) => candidate.id === language)!;
-    if (kind === 'calls') port.postMessage({ index, sites: adapter.callSites!(readFileSync(path, 'utf8')) } satisfies Reply);
+    if (kind === 'calls') port.postMessage({ index, sites: safeCallSites(adapter, readFileSync(path, 'utf8')) } satisfies Reply);
     else port.postMessage({ index, findings: scanFile({ path, name, adapter }, rulesFor, maxBytes) } satisfies Reply);
   } catch (error) {
     port.postMessage({ index, error: error instanceof Error ? error.message : String(error) } satisfies Reply);
