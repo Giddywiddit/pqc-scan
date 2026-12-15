@@ -1,7 +1,7 @@
 import { Query } from 'web-tree-sitter';
 import type { Node, Parser } from 'web-tree-sitter';
 import type { LanguageAdapter } from '../../core/language.ts';
-import { cIncludes } from '../../core/imports.ts';
+import { cIncludes } from './includes.ts';
 import { lookup, ruleFindings } from '../../core/match.ts';
 import { argumentsOf, unreadableFindings } from '../../core/syntax.ts';
 import { callSitesIn, markWrapper } from '../../core/wrappers.ts';

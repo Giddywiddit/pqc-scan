@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { Query } from 'web-tree-sitter';
 import type { Node, Parser } from 'web-tree-sitter';
 import type { LanguageAdapter } from '../../core/language.ts';
-import { rustModuleDeclarations, rustModules } from '../../core/imports.ts';
+import { rustModuleDeclarations, rustModules } from './modules.ts';
 import { lookup as lookupValue, ruleFindings } from '../../core/match.ts';
 import { type NameIndex, LineReporter, indexRules } from '../../core/matcher.ts';
 import { argumentsOf, escape, hasAncestor, segments, unreadableFindings } from '../../core/syntax.ts';

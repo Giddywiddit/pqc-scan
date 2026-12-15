@@ -1,7 +1,7 @@
 import { Query } from 'web-tree-sitter';
 import type { Node, Parser } from 'web-tree-sitter';
 import type { LanguageAdapter } from '../../core/language.ts';
-import { goImports } from '../../core/imports.ts';
+import { goImports } from './imports.ts';
 import { lookup as lookupValue, ruleFindings } from '../../core/match.ts';
 import { type NameIndex, LineReporter, indexRules } from '../../core/matcher.ts';
 import { escape, unreadableFindings } from '../../core/syntax.ts';
