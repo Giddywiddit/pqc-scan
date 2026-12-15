@@ -15,7 +15,7 @@ const DIRECTIVES: Directive[] = [
   { pattern: /^\s*(?:(?:proxy|grpc|uwsgi)_)?ssl_conf_command\s+(?:groups|curves)\s+([^;#]+)/i, software: 'nginx' }, // via OpenSSL
   { pattern: /^\s*SSLOpenSSLConfCmd\s+(?:groups|curves)\s+([^#]+)/i, software: 'apache' },
   { pattern: /^\s*ssl-default-(?:bind|server)-curves\s+(\S+)/i, software: 'haproxy' }, // HAProxy global
-  { pattern: /^\s*(?:bind|server|default-server)\s.*?\scurves\s+(\S+)/i, software: 'haproxy' }, // HAProxy bind or server option
+  { pattern: /^\s*(?:bind|server|default-server)\s+(?!=).*?\scurves\s+(\S+)/i, software: 'haproxy' }, // HAProxy bind or server option, not an INI `server = ...`
   { pattern: /^\s*(?:groups|curves)\s*=\s*([^#]+)/i, software: 'openssl', generic: true }, // openssl.cnf
   { pattern: /^\s*["']?ssl-ecdh-curve["']?\s*:\s*["']?([^"'#\n]+)/i }, // Kubernetes ingress-nginx ConfigMap
   { pattern: /jdk\.tls\.namedGroups\s*[=:]\s*["']?([^"'\s]+)/ }, // Java, as a -D system property anywhere (scripts, Dockerfiles, manifests)

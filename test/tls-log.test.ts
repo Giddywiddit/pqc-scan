@@ -82,6 +82,14 @@ describe('--tls-log', () => {
     expect(findings[2].note).toMatch(/^3 of 6 TLS request\(s\) \(50%\) used RSA key transport, which has no forward secrecy/);
   });
 
+  it('names the registered hybrid and SM2 groups logged as codes', async () => {
+    expect(await summary(log('access.log', 'TLSv1.3 0x11ee\nTLSv1.3 0x11ef\nTLSv1.3 0x0029\n'))).toEqual([
+      '1 tls-curvesm2mlkem768 curveSM2MLKEM768 observed-resistant',
+      '2 tls-mlkem1024x448 MLKEM1024X448 observed-resistant',
+      '3 tls-sm2 ECDH-SM2 vulnerable',
+    ]);
+  });
+
   it('says when a log names no group at all', async () => {
     const [only, ...rest] = await readTlsLog(log('access.log', '1.2.3.4 "GET / HTTP/1.1" 200\n1.2.3.4 "GET / HTTP/1.1" 200 auto DEFAULT\n'), rules);
     expect(rest).toEqual([]);

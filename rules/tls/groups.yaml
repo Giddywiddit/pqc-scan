@@ -23,6 +23,27 @@ rules:
     algorithm: SecP384r1MLKEM1024
     status: observed-resistant
     note: "Hybrid: stays secure if either ML-KEM-1024 or P-384 holds."
+  - id: tls-mlkem512-hybrids
+    functions: []
+    names: [SecP256r1MLKEM512, MLKEM512X25519]
+    category: key-exchange
+    algorithm: ML-KEM-512 hybrid
+    status: observed-resistant
+    note: "Hybrid of ML-KEM-512 and P-256 or X25519 (IANA codes 0x11E9, 0x11EA): stays secure if either holds."
+  - id: tls-mlkem1024x448
+    functions: []
+    names: [MLKEM1024X448]
+    category: key-exchange
+    algorithm: MLKEM1024X448
+    status: observed-resistant
+    note: "Hybrid of ML-KEM-1024 and X448 (IANA code 0x11EF): stays secure if either holds."
+  - id: tls-curvesm2mlkem768
+    functions: []
+    names: [curveSM2MLKEM768]
+    category: key-exchange
+    algorithm: curveSM2MLKEM768
+    status: observed-resistant
+    note: "Hybrid of ML-KEM-768 and the Chinese SM2 curve (IANA code 0x11EE): stays secure if either holds."
   - id: tls-mlkem512
     functions: []
     names: [MLKEM512]
@@ -90,6 +111,20 @@ rules:
     algorithm: ECDH
     status: vulnerable
     note: "A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer X25519MLKEM768."
+  - id: tls-sm2
+    functions: []
+    names: [curveSM2]
+    category: key-exchange
+    algorithm: ECDH-SM2
+    status: vulnerable
+    note: "The Chinese SM2 curve (RFC 8998). A quantum computer could work out the private key from the public key (using Shor's algorithm). Recorded traffic can be decrypted later. Offer curveSM2MLKEM768 or X25519MLKEM768."
+  - id: tls-ecdh-legacy
+    functions: []
+    names: [sect163k1, sect163r1, sect163r2, sect193r1, sect193r2, sect233k1, sect233r1, sect239k1, sect283k1, sect283r1, sect409k1, sect409r1, sect571k1, sect571r1, secp160k1, secp160r1, secp160r2, secp192k1, secp192r1, prime192v1, P-192, secp224k1, secp224r1, P-224]
+    category: key-exchange
+    algorithm: ECDH
+    status: vulnerable
+    note: "A legacy curve that RFC 8422 and RFC 9847 deprecate or discourage for TLS, several of them weak against ordinary computers too. A quantum computer could work out the private key from the public key (using Shor's algorithm). Remove it and offer X25519MLKEM768."
   - id: tls-ffdhe
     functions: []
     names: [ffdhe2048, ffdhe3072, ffdhe4096, ffdhe6144, ffdhe8192]

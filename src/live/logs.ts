@@ -14,7 +14,8 @@ const CODE_POINTS: Record<string, string> = {
   '0x0017': 'secp256r1', '0x0018': 'secp384r1', '0x0019': 'secp521r1', '0x001d': 'X25519', '0x001e': 'X448',
   '0x0100': 'ffdhe2048', '0x0101': 'ffdhe3072', '0x0102': 'ffdhe4096', '0x0103': 'ffdhe6144', '0x0104': 'ffdhe8192',
   '0x0200': 'MLKEM512', '0x0201': 'MLKEM768', '0x0202': 'MLKEM1024',
-  '0x11eb': 'SecP256r1MLKEM768', '0x11ec': 'X25519MLKEM768', '0x11ed': 'SecP384r1MLKEM1024',
+  '0x0029': 'curveSM2', '0x11e9': 'SecP256r1MLKEM512', '0x11ea': 'MLKEM512X25519',
+  '0x11eb': 'SecP256r1MLKEM768', '0x11ec': 'X25519MLKEM768', '0x11ed': 'SecP384r1MLKEM1024', '0x11ee': 'curveSM2MLKEM768', '0x11ef': 'MLKEM1024X448',
   '0x6399': 'X25519Kyber768Draft00', '0x639a': 'SecP256r1Kyber768Draft00',
 };
 
