@@ -131,6 +131,13 @@ describe('nginx and Apache includes', () => {
     expect(planScan(dir).files.map((file) => file.name)).toEqual(['nginx.conf']);
   });
 
+  it('does not follow an include through a linked folder on the way to the file', () => {
+    const outside = tree({ 'secret.conf': 'ssl_ecdh_curve X25519;\n', 'more/a.conf': 'ssl_ecdh_curve X448;\n' });
+    const dir = tree({ 'nginx.conf': 'include linked/secret.conf;\ninclude linked/more/*.conf;\ninclude site/../linked/secret.conf;\n', 'site/x.conf': '' });
+    symlinkSync(outside, join(dir, 'linked'));
+    expect(planScan(dir).files.map((file) => file.name).sort()).toEqual(['nginx.conf', 'site/x.conf']);
+  });
+
   it('reads site files in sites-available/ and conf.d/ without an extension', () => {
     const dir = tree({ 'sites-available/example.com': 'server {\n  ssl_ecdh_curve prime256v1;\n}\n', 'conf.d/default': 'ssl_ecdh_curve X25519MLKEM768;\n' });
     expect(scan(dir, loadRules()).map((item) => `${item.file} ${item.algorithm}`)).toEqual(['conf.d/default X25519MLKEM768', 'sites-available/example.com ECDH-P-256']);
