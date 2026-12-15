@@ -8,7 +8,7 @@ npm run typecheck   # check the TypeScript code for type errors
 
 ## How the code is organised
 
-- `src/core/`: everything shared by all readers: walking folders and following config includes (`walk.ts`, `includes.ts`), loading and matching rules, the cross-file check, scopes (`scope.ts`), key-exchange lists (`key-exchange.ts`), loading tree-sitter parsers, scanning on several threads (`parallel.ts`) and the `--cache` file (`cache.ts`).
+- `src/core/`: everything shared by all readers: walking folders and following config includes (`walk.ts`, `includes.ts`), loading and matching rules, the cross-file check, scopes (`scope.ts`), the classical half of a hybrid key exchange (`hybrid.ts`), key-exchange lists (`key-exchange.ts`), loading tree-sitter parsers, scanning on several threads (`parallel.ts`) and the `--cache` file (`cache.ts`). Nothing in it knows a particular language.
 - `src/languages/<name>/`: one adapter per kind of file. An adapter does one job: read one file and list its cryptography findings. Most are programming languages; `tls` and `ssh` read configuration, and `deps` reads lockfiles. An adapter is chosen by extension, or by path (`paths`) for files such as `go.mod` or `sshd_config`.
 - `rules/<name>/`: the rules for that adapter, one YAML file per library (or per registry, or per kind of setting), and a `README.md` describing what is covered.
 - `src/live/`: checks of running systems, not files. `tls.ts` is `--tls`; `starttls.ts` asks plain-text servers (SMTP, IMAP, POP3, FTP, PostgreSQL, LDAP, XMPP) to switch to TLS first; `logs.ts` is `--tls-log`. They name groups with `rules/tls/`, through `core/key-exchange.ts`.
@@ -25,6 +25,13 @@ npm run typecheck   # check the TypeScript code for type errors
 ## Adding a language
 
 1. Write an adapter in `src/languages/<name>/adapter.ts` that implements `LanguageAdapter` (`src/core/language.ts`), and register it in `src/languages/index.ts`. If the language calls another language's libraries, as C++ calls C's, list that language in `alsoUsesRulesOf`. A tree-sitter grammar is loaded with `createParser('<name>')` from `src/core/tree-sitter.ts`; add the official `tree-sitter-<name>` package, pinned to an exact version. To follow functions that choose the algorithm from a parameter (`docs/wrappers.md`), mark such findings with `markWrapper` and give the adapter a `callSites` function (`callSitesIn` from `src/core/wrappers.ts` does the work for tree-sitter grammars).
+
+   The other optional parts of `LanguageAdapter`, each of which the core uses when it is there:
+   - `importedFiles` (or `localImports` with `resolveImport`): the scanned files a file imports, so that test-looking code imported by production code counts as source (`docs/scope.md`). Put the reader in the language's own folder, as `src/languages/python/imports.ts` is.
+   - `functionLines`: where each function starts and ends, so the classical half of a hybrid key exchange can be told to sit in the same function as its post-quantum half (`src/core/hybrid.ts`). `nodeLines` from `src/core/tree-sitter.ts` does the work for tree-sitter grammars.
+   - `finish`: a last pass over all of the adapter's files, for findings that depend on other files (a TLS server whose groups another config file sets; Rust modules declared only under `#[cfg(test)]`).
+   - `includes`: for config files, the files they include that the folder walk would not find.
+   - `config: true`: for an adapter that reads settings or lockfiles rather than code, so code-only checks skip its files.
 2. Add `rules/<name>/` with at least one rule file and a `README.md`.
 3. Tell `test/rule-coverage.test.ts` how a call is written in the new language (one line in `callIn`, one in `valueIn` if values are written differently from a quoted string, and one in `declareIn` if its rules list `names`).
 4. Add marked example files in `test/fixtures/<name>/`; the fixture test finds the folder on its own.
