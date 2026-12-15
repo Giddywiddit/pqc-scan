@@ -32,7 +32,7 @@ What this still does not see: TLS terminated somewhere `--tls` cannot reach, clo
 A handshake from pqc-scan describes only its own connection. To see what your users' clients negotiate, log it at the TLS terminator and count it:
 
 ```nginx
-log_format pq '$remote_addr [$time_local] "$request" $status $ssl_protocol $ssl_curve';
+log_format pq '$remote_addr [$time_local] "$request" $status $ssl_protocol $ssl_cipher $ssl_curve';
 access_log /var/log/nginx/pq.log pq;
 ```
 
@@ -47,4 +47,4 @@ VULNERABLE  log:///var/log/nginx/pq.log              X25519
             2 of 6 TLS request(s) (33.3%) used this. Those clients did not use post-quantum key exchange: ...
 ```
 
-Any log with the negotiated group as a field of its own works: nginx's text or JSON logs, key=value logs, and `.gz` files. Groups logged as a code (`0x11ec`, as older nginx and OpenSSL write unnamed groups) are named. The counts are of requests, not connections: a connection that carries ten requests counts ten times. A line that names two groups (for example with `$ssl_curves`, the groups a client offered, logged as separate fields) is not counted and is reported.
+Any log with the negotiated group as a field of its own works: nginx's text or JSON logs, key=value logs, and `.gz` files. Groups logged as a code (`0x11ec`, as older nginx and OpenSSL write unnamed groups) are named. The counts are of requests, not connections: a connection that carries ten requests counts ten times. A TLS 1.2 or older request with no group (logged by nginx as `-`) is counted, as vulnerable: as RSA key transport or finite-field DHE when the cipher suite is logged (`$ssl_cipher`, OpenSSL or IANA names), and as one or the other when only the protocol is (`$ssl_protocol`). A line that names two groups (for example with `$ssl_curves`, the groups a client offered, logged as separate fields) is not counted and is reported.
