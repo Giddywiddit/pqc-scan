@@ -198,6 +198,19 @@ describe('CLI contract', () => {
     expect(result.stderr).toMatch(/^pqc-scan: ENOTDIR/);
   });
 
+  it('refuses unknown options, values on switches and a second path, rather than ignoring them', () => {
+    for (const [args, message] of [
+      [['--sarfi', 'out.sarif'], 'unknown option --sarfi'],
+      [['-z'], 'unknown option -z'],
+      [['--json=yes'], '--json takes no value'],
+      [['b'], `one path at a time, not 2 (${fixture('mixed')}, b)`],
+    ] as const) {
+      const result = cli(fixture('mixed'), ...args);
+      expect(result.status, args.join(' ')).toBe(2);
+      expect(result.stderr).toContain(message);
+    }
+  });
+
   it('fails clearly for a nonexistent path', () => {
     const result = cli(join(tmpdir(), 'pqc-does-not-exist'));
     expect(result.status).toBe(2);

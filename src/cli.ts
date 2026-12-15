@@ -27,11 +27,21 @@ const internalError = (error: unknown): never => {
 process.on('uncaughtException', internalError);
 process.on('unhandledRejection', internalError);
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  strict: false,
-  options: { json: { type: 'boolean' }, quiet: { type: 'boolean', short: 'q' }, 'no-banner': { type: 'boolean' }, cache: { type: 'string' }, 'max-file-size': { type: 'string' }, sarif: { type: 'string' }, cbom: { type: 'string' }, baseline: { type: 'string' }, 'write-baseline': { type: 'string' }, exclude: { type: 'string' }, tls: { type: 'string', multiple: true }, 'tls-log': { type: 'string', multiple: true } },
-});
+const options = { json: { type: 'boolean' }, quiet: { type: 'boolean', short: 'q' }, 'no-banner': { type: 'boolean' }, cache: { type: 'string' }, 'max-file-size': { type: 'string' }, sarif: { type: 'string' }, cbom: { type: 'string' }, baseline: { type: 'string' }, 'write-baseline': { type: 'string' }, exclude: { type: 'string' }, tls: { type: 'string', multiple: true }, 'tls-log': { type: 'string', multiple: true } } as const;
+// Not strict, so that a missing value gets the plain messages below rather than parseArgs's own. What strict mode would
+// catch is refused here instead, never ignored: an unknown option (a typo such as --sarfi would skip the SARIF file and
+// still pass CI), a value given to a switch (--json=yes), or a second path.
+const { values, positionals } = parseArgs({ allowPositionals: true, strict: false, options });
+const spelled = (name: string) => (name.length === 1 ? `-${name}` : `--${name}`);
+const misuse = [
+  ...Object.keys(values).filter((name) => !(name in options)).map((name) => `unknown option ${spelled(name)}`),
+  ...Object.entries(options).filter(([name, option]) => option.type === 'boolean' && typeof values[name] === 'string').map(([name]) => `${spelled(name)} takes no value`),
+  ...(positionals.length > 1 ? [`one path at a time, not ${positionals.length} (${positionals.join(', ')})`] : []),
+];
+if (misuse.length > 0) {
+  console.error(`pqc-scan: ${misuse.join('; ')}. Run pqc-scan with no arguments for the list of options.`);
+  process.exit(2);
+}
 const json = values.json === true;
 const quiet = values.quiet === true || values['no-banner'] === true;
 const target = positionals[0];
