@@ -77,6 +77,7 @@ const INCLUDE = /^\s*(?:include\s+([^;\s]+)\s*;|Include(?:Optional)?\s+"?([^"\s]
 
 export const tls: LanguageAdapter = {
   id: 'tls',
+  config: true,
   // Templates too: nginx's Docker image reads templates/*.conf.template, and Ansible, Chef and Helm render .j2, .erb and .tpl.
   extensions: ['.conf', '.cnf', '.cfg', '.inc', '.yaml', '.yml', '.toml', '.json', '.caddyfile', '.sh', '.env', '.template', '.tmpl', '.tpl', '.j2', '.jinja', '.jinja2', '.erb'],
   paths: new RegExp(`${CONFIG_FOLDERS.source}|(^|/)(Caddyfile|Dockerfile|jvm\\.options)$`),

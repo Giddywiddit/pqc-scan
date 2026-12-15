@@ -318,6 +318,7 @@ function finish(files: { name: string; path: string; findings: Finding[] }[], ro
 
 export const deps: LanguageAdapter = {
   id: 'deps',
+  config: true,
   extensions: [],
   paths: new RegExp(`(^|/)(${FILES.map((item) => item.name.source.replace(/^\^|\$$/g, '')).join('|')})$`),
   scanSource,
