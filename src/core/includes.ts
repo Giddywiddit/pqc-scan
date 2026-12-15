@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { PlannedFile } from './scan.ts';
 import { escape } from './syntax.ts';
@@ -15,9 +15,12 @@ export function includedFiles(root: string, planned: PlannedFile[], nameOf: (pat
   const queue = planned.filter((file) => file.adapter.includes);
   const inside = (path: string) => !relative(root, path).startsWith('..') && !isAbsolute(relative(root, path));
   // Symbolic links are not followed, as the folder walk does not follow them: one could point outside the scanned folder.
+  // That covers a link to a file and a link to a folder on the way to it (`linked-dir/site.conf`), so the folder the
+  // file is in must be where its path says, with no link in between.
+  const realRoot = realpathSync(root);
   const isFile = (path: string) => {
     try {
-      return lstatSync(path).isFile();
+      return lstatSync(path).isFile() && realpathSync(dirname(path)) === join(realRoot, relative(root, dirname(path)));
     } catch {
       return false;
     }
@@ -27,7 +30,7 @@ export function includedFiles(root: string, planned: PlannedFile[], nameOf: (pat
     if (!name.includes('*')) return isFile(path) ? [path] : [];
     const pattern = new RegExp(`^${name.split('*').map(escape).join('[^/]*')}$`);
     try {
-      return readdirSync(dirname(path), { withFileTypes: true }).filter((entry) => entry.isFile() && pattern.test(entry.name)).map((entry) => join(dirname(path), entry.name)).sort();
+      return readdirSync(dirname(path), { withFileTypes: true }).filter((entry) => entry.isFile() && pattern.test(entry.name)).map((entry) => join(dirname(path), entry.name)).filter(isFile).sort();
     } catch {
       return [];
     }
