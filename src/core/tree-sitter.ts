@@ -22,3 +22,12 @@ export async function createParser(grammar: string): Promise<Parser> {
   parser.setLanguage(await Language.load(file));
   return parser;
 }
+
+/** The first and last line of every node of the given types (functions, methods, closures) in `text`. */
+export function nodeLines(parser: Parser, text: string, types: readonly string[]): [number, number][] {
+  const tree = parser.parse(text);
+  if (!tree) return [];
+  const lines = tree.rootNode.descendantsOfType([...types]).flatMap((node) => (node ? [[node.startPosition.row + 1, node.endPosition.row + 1] as [number, number]] : []));
+  tree.delete();
+  return lines;
+}

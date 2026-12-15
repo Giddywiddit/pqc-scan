@@ -4,7 +4,7 @@ import type { LanguageAdapter } from '../../core/language.ts';
 import { cIncludes } from '../../core/imports.ts';
 import { LineReporter } from '../../core/matcher.ts';
 import { argumentsOf, escape, hasAncestor, segments, unreadableBytes, unreadableFindings } from '../../core/syntax.ts';
-import { createParser } from '../../core/tree-sitter.ts';
+import { createParser, nodeLines } from '../../core/tree-sitter.ts';
 import type { Finding, ModuleRules, Rule } from '../../core/types.ts';
 import { callSitesIn } from '../../core/wrappers.ts';
 import { type CLookup, blankDirectives, callFindings, cLookupFor, grammar as cGrammar, loadC, passes, scanCTree } from '../c/api.ts';
@@ -211,6 +211,7 @@ export const cpp: LanguageAdapter = {
   id: 'cpp',
   extensions: ['.cpp', '.cc', '.cxx', '.c++', '.h', '.hpp', '.hh', '.hxx', '.h++'],
   importedFiles: (text, path, _name, known) => cIncludes(text, path, known),
+  functionLines: (text) => nodeLines(parser!, text, ['function_definition', 'lambda_expression']),
   alsoUsesRulesOf: ['c'],
   async load() {
     await loadC();

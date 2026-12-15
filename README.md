@@ -37,7 +37,7 @@ Each finding is one of:
 |---|---|
 | Vulnerable | RSA, DSA, elliptic curves or Diffie-Hellman. Plan to replace it. |
 | Observed-resistant | The algorithm on this line is believed to withstand quantum computers, such as SHA-256, AES-256 or ML-KEM. This does not prove that the whole program is safe. |
-| Review | Known exactly, but acceptable only by judgement, such as AES-128, SHA-1 or MD5. |
+| Review | Known exactly, but acceptable only by judgement, such as AES-128, SHA-1, MD5, or the classical half of a hybrid key exchange. |
 | Unresolved | The algorithm is chosen in a way the code does not show. Check that line by hand. |
 
 ## Output and CI

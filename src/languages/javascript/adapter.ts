@@ -306,10 +306,24 @@ function resolveLocal(from: string, specifier: string, known: Set<string>): stri
   return candidates.find((candidate) => known.has(candidate));
 }
 
+/** The first and last line of every function, method, arrow function and accessor in a file. */
+function functionLines(text: string): [number, number][] {
+  const source = ts.createSourceFile('file.ts', text, ts.ScriptTarget.Latest, true);
+  const lines: [number, number][] = [];
+  const line = (position: number) => source.getLineAndCharacterOfPosition(position).line + 1;
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && 'body' in node && node.body) lines.push([line(node.getStart(source)), line(node.end)]);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return lines;
+}
+
 export const javascript: LanguageAdapter = {
   id: 'javascript',
   extensions: ['.js', '.cjs', '.mjs', '.jsx', '.ts', '.cts', '.mts', '.tsx'],
   scanSource,
+  functionLines,
   localImports,
   resolveImport: resolveLocal,
 };

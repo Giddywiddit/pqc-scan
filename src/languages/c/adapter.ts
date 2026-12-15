@@ -5,7 +5,7 @@ import { cIncludes } from '../../core/imports.ts';
 import { lookup, ruleFindings } from '../../core/match.ts';
 import { argumentsOf, unreadableFindings } from '../../core/syntax.ts';
 import { callSitesIn, markWrapper } from '../../core/wrappers.ts';
-import { createParser } from '../../core/tree-sitter.ts';
+import { createParser, nodeLines } from '../../core/tree-sitter.ts';
 import type { Finding, ModuleRules, Rule } from '../../core/types.ts';
 
 let parser: Parser | undefined;
@@ -173,6 +173,7 @@ export const c: LanguageAdapter = {
   id: 'c',
   extensions: ['.c'],
   importedFiles: (text, path, _name, known) => cIncludes(text, path, known),
+  functionLines: (text) => nodeLines(parser!, text, ['function_definition']),
   load: loadC,
   scanSource,
   callSites: (text) => callSitesIn(grammar().parser, blankDirectives(text)),

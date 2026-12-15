@@ -6,7 +6,7 @@ import { lookup as lookupValue, ruleFindings } from '../../core/match.ts';
 import { type NameIndex, LineReporter, indexRules } from '../../core/matcher.ts';
 import { escape, unreadableFindings } from '../../core/syntax.ts';
 import { callSitesIn, markWrapper } from '../../core/wrappers.ts';
-import { createParser } from '../../core/tree-sitter.ts';
+import { createParser, nodeLines } from '../../core/tree-sitter.ts';
 import type { Finding, ModuleRules, Rule } from '../../core/types.ts';
 import { type CLookup, cLookupFor } from '../c/api.ts';
 
@@ -229,6 +229,7 @@ export const go: LanguageAdapter = {
   id: 'go',
   extensions: ['.go'],
   importedFiles: (text, path, _name, known) => goImports(text, path, known),
+  functionLines: (text) => nodeLines(parser!, text, ['function_declaration', 'method_declaration', 'func_literal']),
   alsoUsesRulesOf: ['c'],
   async load() {
     parser ??= await createParser('go');
