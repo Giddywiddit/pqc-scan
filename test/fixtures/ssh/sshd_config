@@ -11,3 +11,5 @@ KexAlgorithms frodokem-x25519 # expect: - unresolved
 HostKeyAlgorithms ssh-ed25519
 Match User legacy
     KexAlgorithms diffie-hellman-group-exchange-sha256 # expect: DH vulnerable
+KexAlgorithms diffie-hellman-group15-sha512,diffie-hellman-group17-sha512,curve448-sha512 # expect: DH vulnerable, X448 vulnerable
+KexAlgorithms mlkem768nistp256-sha256,mlkem1024nistp384-sha384,kex-strict-s-v00@openssh.com,ext-info-s # expect: ML-KEM hybrid observed-resistant
