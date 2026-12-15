@@ -16,6 +16,17 @@ import { toReport } from './output/json.ts';
 import { toSarif } from './output/sarif.ts';
 import { MASCOT_BANNER, printTable } from './output/text.ts';
 
+// Exit status 1 means findings and 2 means the scan could not run, so an error nobody expected must exit with 2: as 1,
+// CI would read a crash as a scan result.
+// A system error (a file that cannot be written) is the user's to fix; anything else is a bug to report.
+const internalError = (error: unknown): never => {
+  const system = error instanceof Error && typeof (error as NodeJS.ErrnoException).code === 'string';
+  console.error(system ? `pqc-scan: ${(error as Error).message}` : `pqc-scan: internal error: ${error instanceof Error ? error.stack ?? error.message : String(error)}\nPlease report it at https://github.com/Giddywiddit/pqc-scan/issues`);
+  process.exit(2);
+};
+process.on('uncaughtException', internalError);
+process.on('unhandledRejection', internalError);
+
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   strict: false,

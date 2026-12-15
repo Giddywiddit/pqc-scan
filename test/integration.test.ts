@@ -85,6 +85,22 @@ describe('filesystem scanning', () => {
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ ruleId: 'parse-error', status: 'unresolved' });
   });
+
+  it('reports a file nested too deeply to parse, and still scans the rest', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pqc-deep-'));
+    writeFileSync(join(dir, 'bundle.min.js'), `var a = ${'['.repeat(5000)}${']'.repeat(5000)};\n`);
+    writeFileSync(join(dir, 'generated.py'), `x = ${'('.repeat(20000)}${')'.repeat(20000)}\n`);
+    writeFileSync(join(dir, 'keys.ts'), "import { generateKeyPairSync } from 'crypto';\ngenerateKeyPairSync('rsa');\n");
+    expect(scan(dir, loadRules()).map((item) => `${item.file} ${item.ruleId} ${item.status}`)).toEqual([
+      'bundle.min.js file-not-parsed unresolved',
+      'generated.py file-not-parsed unresolved',
+      'keys.ts node-keygen vulnerable',
+    ]);
+    const result = cli(dir, '--json');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout).findings.find((item: { file: string }) => item.file === 'bundle.min.js').note).toContain('nested too deeply');
+  });
 });
 
 describe('rule loading', () => {
@@ -173,6 +189,13 @@ describe('CLI contract', () => {
     const expected = readdirSync(fixture('c')).filter((name) => readFileSync(join(fixture('c'), name), 'utf8').includes('expect: '));
     expect(expected.length).toBeGreaterThan(5);
     expect(files).toEqual(new Set(expected));
+  });
+
+  it.skipIf(process.platform === 'win32')('exits 2, not 1, when something goes wrong during the scan', () => {
+    // The folder for --cbom exists, but the file cannot be written: a failure after the scan has started.
+    const result = cli(fixture('mixed'), '--quiet', '--cbom', '/dev/null/cbom.json');
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/^pqc-scan: ENOTDIR/);
   });
 
   it('fails clearly for a nonexistent path', () => {
