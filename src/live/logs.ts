@@ -35,6 +35,35 @@ function groupIn(line: string, table: Map<string, Rule>): Rule[] {
   return [...found.values()];
 }
 
+// The protocol as nginx's $ssl_protocol logs it. A TLS 1.2 or older request with no group used RSA key transport or
+// finite-field DHE ($ssl_curve is empty for both), which is counted, not dropped: those are the weakest connections.
+const OLD_TLS = /^TLSv1(\.[012])?$/;
+
+// The key exchange a TLS 1.2 cipher suite names, in OpenSSL's names ($ssl_cipher: `DHE-RSA-AES128-GCM-SHA256`,
+// `AES128-GCM-SHA256` with no prefix for RSA key transport) or IANA's (`TLS_RSA_WITH_AES_128_GCM_SHA256`).
+type Ungrouped = 'rsa' | 'dhe' | 'ecdhe' | 'unknown';
+const CIPHERS: [RegExp, Ungrouped][] = [
+  [/^(?:(?:DHE|EDH)-[A-Z0-9-]+|TLS_DHE_\w+)$/, 'dhe'],
+  [/^(?:ECDHE-[A-Z0-9-]+|TLS_ECDHE_\w+)$/, 'ecdhe'],
+  [/^(?:(?:AES|DES|CAMELLIA|ARIA|SEED|IDEA|RC4|NULL)[A-Z0-9]*(?:-[A-Z0-9]+)+|TLS_RSA_WITH_\w+)$/, 'rsa'],
+];
+
+/** The key exchange of a request that names no group: from its cipher suite, if logged and TLS 1.2 or older. */
+function ungroupedKind(fields: string[]): Ungrouped | undefined {
+  for (const field of fields) {
+    const kind = CIPHERS.find(([pattern]) => pattern.test(field))?.[1];
+    if (kind) return kind;
+  }
+  return fields.some((field) => OLD_TLS.test(field)) ? 'unknown' : undefined;
+}
+
+const UNGROUPED: Record<Ungrouped, { ruleId: string; algorithm: string | null; text: string }> = {
+  rsa: { ruleId: 'tls-log-rsa-key-transport', algorithm: 'RSA', text: 'used RSA key transport, which has no forward secrecy: anyone who later gets the server\'s RSA key, by a quantum computer or a leak, can decrypt every recorded session' },
+  dhe: { ruleId: 'tls-log-dhe', algorithm: 'DH', text: 'used finite-field Diffie-Hellman (DHE), which a quantum computer could break, so their recorded traffic could be decrypted later' },
+  ecdhe: { ruleId: 'tls-log-ecdhe', algorithm: 'ECDH', text: 'used elliptic-curve Diffie-Hellman with a group the log does not name, which a quantum computer could break' },
+  unknown: { ruleId: 'tls-log-no-group', algorithm: null, text: 'used TLS 1.2 or older with no elliptic-curve group: RSA key transport, which has no forward secrecy, or finite-field Diffie-Hellman. Log $ssl_cipher to tell which. A quantum computer could decrypt that recorded traffic' },
+};
+
 const percent = (count: number, total: number) => `${Math.round((count / total) * 1000) / 10}%`;
 
 /** The findings for one log file, named `log://<path as given>`, each on the line where that group first appears. */
@@ -45,6 +74,7 @@ export async function readTlsLog(path: string, rules: ModuleRules[]): Promise<Fi
   let lines = 0;
   let ambiguous = 0;
   let firstAmbiguous = 0;
+  const ungrouped = new Map<Ungrouped, { count: number; first: number }>();
   const stream = createReadStream(path);
   const input = path.endsWith('.gz') ? stream.pipe(createGunzip()) : stream;
   try {
@@ -54,7 +84,14 @@ export async function readTlsLog(path: string, rules: ModuleRules[]): Promise<Fi
       if (groups.length > 1) {
         ambiguous++;
         firstAmbiguous ||= lines;
-      } else if (groups.length === 1) {
+      } else if (groups.length === 0) {
+        const kind = ungroupedKind(line.split(SEPARATORS));
+        if (kind) {
+          const entry = ungrouped.get(kind) ?? { count: 0, first: lines };
+          entry.count++;
+          ungrouped.set(kind, entry);
+        }
+      } else {
         const entry = counts.get(groups[0].id) ?? { rule: groups[0], count: 0, first: lines };
         entry.count++;
         counts.set(groups[0].id, entry);
@@ -63,7 +100,7 @@ export async function readTlsLog(path: string, rules: ModuleRules[]): Promise<Fi
   } catch (error) {
     return [finding(name, 1, 'tls-log-unreadable', 'key-exchange', null, 'unresolved', `Could not read this log (${error instanceof Error ? error.message : String(error)}).`)];
   }
-  const total = [...counts.values()].reduce((sum, entry) => sum + entry.count, 0);
+  const total = [...counts.values(), ...ungrouped.values()].reduce((sum, entry) => sum + entry.count, 0);
   const findings: Finding[] = [];
   if (total === 0) {
     findings.push(finding(name, 1, 'tls-log-no-groups', 'key-exchange', null, 'unresolved',
@@ -75,6 +112,10 @@ export async function readTlsLog(path: string, rules: ModuleRules[]): Promise<Fi
       ? 'Those clients did not use post-quantum key exchange: their recorded traffic could be decrypted later by a quantum computer.'
       : rule.note ?? '';
     findings.push(finding(name, first, rule.id, 'key-exchange', rule.algorithm ?? null, rule.status ?? 'unresolved', `${share} ${why}`.trim()));
+  }
+  for (const [kind, { count, first }] of [...ungrouped].sort(([, left], [, right]) => right.count - left.count)) {
+    const { ruleId, algorithm, text } = UNGROUPED[kind];
+    findings.push(finding(name, first, ruleId, 'key-exchange', algorithm, 'vulnerable', `${count} of ${total} TLS request(s) (${percent(count, total)}) ${text}. Turn on TLS 1.3 and hybrid key exchange.`));
   }
   if (ambiguous > 0) {
     findings.push(finding(name, firstAmbiguous, 'tls-log-ambiguous', 'key-exchange', null, 'unresolved',

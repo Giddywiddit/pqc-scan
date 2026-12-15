@@ -54,6 +54,34 @@ describe('--tls-log', () => {
     expect(await summary(log('access.log', text))).toEqual(['1 tls-x25519mlkem768 X25519MLKEM768 observed-resistant', '2 tls-log-ambiguous null unresolved']);
   });
 
+  it('counts TLS 1.2 requests with no elliptic-curve group (RSA key transport or DHE) as vulnerable, in the total', async () => {
+    const text = 'TLSv1.3 X25519MLKEM768\nTLSv1.2 -\nTLSv1.2 ""\nHTTP/1.1 -\n';
+    const findings = await readTlsLog(log('access.log', text), rules);
+    expect(findings.map((item) => `${item.line} ${item.ruleId} ${item.status}`)).toEqual(['1 tls-x25519mlkem768 observed-resistant', '2 tls-log-no-group vulnerable']);
+    expect(findings[0].note).toMatch(/^1 of 3 TLS request/);
+    expect(findings[1].note).toMatch(/^2 of 3 TLS request\(s\) \(66\.7%\) used TLS 1\.2 or older with no elliptic-curve group/);
+  });
+
+  it('tells RSA key transport from DHE by the cipher suite, in OpenSSL or IANA names', async () => {
+    const text = [
+      'TLSv1.3 TLS_AES_128_GCM_SHA256 X25519MLKEM768',
+      'TLSv1.2 AES128-GCM-SHA256 -',
+      'TLSv1.2 DES-CBC3-SHA -',
+      'TLSv1.2 TLS_RSA_WITH_AES_256_CBC_SHA -',
+      'TLSv1.2 DHE-RSA-AES256-GCM-SHA384 -',
+      'TLSv1.2 ECDHE-RSA-AES128-GCM-SHA256 prime256v1',
+      'GET /AES128-GCM-SHA256 HTTP/1.1 200',
+    ].join('\n');
+    const findings = await readTlsLog(log('access.log', `${text}\n`), rules);
+    expect(findings.map((item) => `${item.line} ${item.ruleId} ${item.algorithm} ${item.status}`)).toEqual([
+      '1 tls-x25519mlkem768 X25519MLKEM768 observed-resistant',
+      '6 tls-p256 ECDH-P-256 vulnerable',
+      '2 tls-log-rsa-key-transport RSA vulnerable',
+      '5 tls-log-dhe DH vulnerable',
+    ]);
+    expect(findings[2].note).toMatch(/^3 of 6 TLS request\(s\) \(50%\) used RSA key transport, which has no forward secrecy/);
+  });
+
   it('says when a log names no group at all', async () => {
     const [only, ...rest] = await readTlsLog(log('access.log', '1.2.3.4 "GET / HTTP/1.1" 200\n1.2.3.4 "GET / HTTP/1.1" 200 auto DEFAULT\n'), rules);
     expect(rest).toEqual([]);
