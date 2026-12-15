@@ -1,13 +1,19 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
 import { finding } from '../../core/finding.ts';
 import type { LanguageAdapter } from '../../core/language.ts';
+import { scopeOf } from '../../core/scope.ts';
 import type { Finding, ModuleRules, Rule } from '../../core/types.ts';
 
 // Lockfiles and dependency lists: which cryptography libraries a project depends on, directly or through other
 // packages. Installed dependencies (node_modules, Go's vendor/) are not scanned as code, so this is where their
 // cryptography shows up. Each reader returns every package entry with its line; rules/deps/ says which are crypto.
 
-/** One package entry in a dependency file. `direct` and `dev` are undefined where the file does not say. */
-export interface Entry { name: string; version: string; line: number; direct?: boolean; dev?: boolean }
+/**
+ * One package entry in a dependency file. `direct` and `dev` are undefined where the file does not say. `local` marks a
+ * Cargo crate with no registry source: the workspace's own, or a path dependency (see `finish`).
+ */
+export interface Entry { name: string; version: string; line: number; direct?: boolean; dev?: boolean; local?: boolean }
 
 type Reader = (text: string) => Entry[];
 
@@ -135,11 +141,15 @@ function tomlPackages(text: string): Package[] {
   return packages.filter((item) => item.name);
 }
 
-/** Cargo.lock: packages without a `source` are the workspace's own crates; what they depend on is direct. */
+/**
+ * Cargo.lock. Packages without a `source` are local: the workspace's own crates, or path dependencies (a vendored copy,
+ * a crate outside the project). Which is which is not in the lockfile; `finish` tells them apart from the Cargo.toml
+ * files. What local crates depend on is direct.
+ */
 const cargoLock: Reader = (text) => {
   const packages = tomlPackages(text);
   const direct = new Set(packages.filter((item) => item.source === undefined).flatMap((item) => item.dependencies));
-  return packages.filter((item) => item.source !== undefined).map(({ name, version, line }) => ({ name, version, line, direct: direct.has(name) }));
+  return packages.map(({ name, version, line, source }) => ({ name, version, line, direct: direct.has(name), ...(source === undefined ? { local: true } : {}) }));
 };
 
 /** poetry.lock and uv.lock. In uv.lock the project itself is a package with an editable or virtual source. */
@@ -234,13 +244,15 @@ function scanSource(text: string, file: string, rules: ModuleRules[]): Finding[]
   for (const entry of found.entries) {
     const rule = table.get(`${found.ecosystem}:${normalise(entry.name)}`);
     if (!rule) continue;
-    const key = `${rule.id}\0${normalise(entry.name)}`;
+    // A local crate is kept apart from a registry package of the same name (rustls's own workspace crate beside the
+    // published rustls another dependency pulls in): `finish` may drop it.
+    const key = `${rule.id}\0${normalise(entry.name)}\0${entry.local ? 'local' : ''}`;
     if (!byRule.has(key)) byRule.set(key, { rule, name: entry.name, entries: [] });
     byRule.get(key)!.entries.push(entry);
   }
   return [...byRule.values()].map(({ rule, name, entries }) => {
     const versions = [...new Set(entries.map((entry) => entry.version).filter(Boolean))];
-    const how = entries.some((entry) => entry.direct) ? 'A direct dependency' : entries.every((entry) => entry.direct === false) ? 'Pulled in by another dependency' : 'A dependency';
+    const how = entries.every((entry) => entry.local) ? LOCAL_CRATE : entries.some((entry) => entry.direct) ? 'A direct dependency' : entries.every((entry) => entry.direct === false) ? 'Pulled in by another dependency' : 'A dependency';
     const dev = entries.every((entry) => entry.dev) ? ', for development only' : '';
     const note = `${how}${dev}${versions.length ? ` (${name} ${versions.join(', ')})` : ` (${name})`}. ${rule.note ?? ''}`.trim();
     return { ...finding(file, entries[0].line, rule.id, rule.category, rule.algorithm ?? null, rule.status ?? 'unresolved', note),
@@ -248,9 +260,66 @@ function scanSource(text: string, file: string, rules: ModuleRules[]): Finding[]
   }).sort((left, right) => left.line - right.line);
 }
 
+// The start of the note on a Cargo crate with no registry source, until `finish` says what it is.
+const LOCAL_CRATE = 'A local crate';
+
+/**
+ * The `[package] name` of every Cargo.toml under `folder`, with its path relative to `folder`. Build output is skipped;
+ * symbolic links are not followed, as the folder walk does not follow them.
+ */
+function cargoPackages(folder: string): Map<string, string> {
+  const found = new Map<string, string>();
+  const walk = (directory: string): void => {
+    let entries;
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory() && !['.git', 'node_modules', 'target'].includes(entry.name)) walk(path);
+      else if (entry.isFile() && entry.name === 'Cargo.toml') {
+        const manifest = readFileSync(path, 'utf8').replace(/\r\n?/g, '\n');
+        const name = /^\[package\][^[]*?^\s*name\s*=\s*"([^"]+)"/m.exec(manifest)?.[1];
+        // The project's own crate wins over a vendored copy of the same name.
+        const at = relative(folder, path).split(sep).join('/');
+        const key = name && NORMALISE.cargo(name);
+        if (key && (!found.has(key) || (scopeOf(found.get(key)!) === 'vendored' && scopeOf(at) !== 'vendored'))) found.set(key, at);
+      }
+    }
+  };
+  walk(folder);
+  return found;
+}
+
+/**
+ * Local Cargo crates: the project's own crates are its code, read by the code scan, so they are dropped. A crate whose
+ * Cargo.toml is in a vendored folder (vendor/, third_party/), or that is not in the scanned folder at all (a path
+ * dependency outside it), is a dependency, and stays with a note saying which. Crates are looked for in the whole
+ * scanned folder, since a nested lockfile (fuzz/Cargo.lock) names the workspace's crates by path.
+ */
+function finish(files: { name: string; path: string; findings: Finding[] }[], root: string | undefined): void {
+  const manifestsIn = new Map<string, Map<string, string>>();
+  for (const item of files.filter((file) => baseName(file.name) === 'Cargo.lock')) {
+    if (!item.findings.some((entry) => entry.note?.startsWith(LOCAL_CRATE))) continue;
+    const folder = root ?? dirname(item.path);
+    if (!manifestsIn.has(folder)) manifestsIn.set(folder, cargoPackages(folder));
+    const manifests = manifestsIn.get(folder)!;
+    item.findings = item.findings.flatMap((entry) => {
+      if (!entry.note?.startsWith(LOCAL_CRATE) || !entry.package) return [entry];
+      const manifest = manifests.get(NORMALISE.cargo(entry.package.name));
+      const where = !manifest ? 'A path dependency from outside the scanned folder, so its source is not scanned'
+        : scopeOf(manifest) === 'vendored' ? `A crate vendored in ${dirname(manifest)}, used as a path dependency` : undefined;
+      return where ? [{ ...entry, note: `${where}${entry.note.slice(LOCAL_CRATE.length)}` }] : [];
+    });
+  }
+}
+
 export const deps: LanguageAdapter = {
   id: 'deps',
   extensions: [],
   paths: new RegExp(`(^|/)(${FILES.map((item) => item.name.source.replace(/^\^|\$$/g, '')).join('|')})$`),
   scanSource,
+  finish,
 };
