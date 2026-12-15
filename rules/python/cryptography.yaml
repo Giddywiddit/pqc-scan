@@ -37,3 +37,28 @@ rules:
     algorithm: SHA-1
     status: needs-review
     note: "Classically weak. Migrate regardless of quantum risk."
+  - id: python-cryptography-ml-kem-768
+    functions: [cryptography.hazmat.primitives.asymmetric.mlkem.MLKEM768PrivateKey.generate, cryptography.hazmat.primitives.asymmetric.mlkem.MLKEM768PrivateKey.from_seed_bytes, cryptography.hazmat.primitives.asymmetric.mlkem.MLKEM768PublicKey.from_public_bytes]
+    category: key-exchange
+    algorithm: ML-KEM-768
+    status: observed-resistant
+  - id: python-cryptography-ml-kem-1024
+    functions: [cryptography.hazmat.primitives.asymmetric.mlkem.MLKEM1024PrivateKey.generate, cryptography.hazmat.primitives.asymmetric.mlkem.MLKEM1024PrivateKey.from_seed_bytes, cryptography.hazmat.primitives.asymmetric.mlkem.MLKEM1024PublicKey.from_public_bytes]
+    category: key-exchange
+    algorithm: ML-KEM-1024
+    status: observed-resistant
+  - id: python-cryptography-ml-dsa-44
+    functions: [cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA44PrivateKey.generate, cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA44PrivateKey.from_seed_bytes, cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA44PublicKey.from_public_bytes]
+    category: signature
+    algorithm: ML-DSA-44
+    status: observed-resistant
+  - id: python-cryptography-ml-dsa-65
+    functions: [cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA65PrivateKey.generate, cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA65PrivateKey.from_seed_bytes, cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA65PublicKey.from_public_bytes]
+    category: signature
+    algorithm: ML-DSA-65
+    status: observed-resistant
+  - id: python-cryptography-ml-dsa-87
+    functions: [cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA87PrivateKey.generate, cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA87PrivateKey.from_seed_bytes, cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA87PublicKey.from_public_bytes]
+    category: signature
+    algorithm: ML-DSA-87
+    status: observed-resistant

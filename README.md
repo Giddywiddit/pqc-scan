@@ -74,12 +74,12 @@ TLS and SSH key-exchange settings are read from config files: nginx, Apache, HAP
 
 | Language | Libraries |
 |---|---|
-| [JavaScript / TypeScript](rules/javascript/README.md) | Node.js crypto, WebCrypto, jsonwebtoken, jws |
-| [C](rules/c/README.md) | OpenSSL, libsodium, Mbed TLS, PSA Crypto, wolfSSL, GnuTLS, Botan |
+| [JavaScript / TypeScript](rules/javascript/README.md) | Node.js crypto, WebCrypto, jsonwebtoken, jws, @noble/post-quantum |
+| [C](rules/c/README.md) | OpenSSL, libsodium, Mbed TLS, PSA Crypto, wolfSSL, GnuTLS, Botan, liboqs |
 | [C++](rules/cpp/README.md) | Crypto++, Botan, and the C libraries |
 | [Rust](rules/rust/README.md) | RustCrypto, ring, aws-lc-rs, openssl, rustls, jsonwebtoken |
 | [Go](rules/go/README.md) | Standard library, golang.org/x/crypto, CIRCL, golang-jwt |
-| [Python](rules/python/README.md) | cryptography, PyJWT, PyCryptodome, ecdsa, hashlib, Paramiko, PyNaCl |
+| [Python](rules/python/README.md) | cryptography, PyJWT, PyCryptodome, ecdsa, hashlib, Paramiko, PyNaCl, liboqs-python |
 | [TLS configuration](rules/tls/README.md) | Key-exchange groups in nginx, Apache, HAProxy, OpenSSL, Envoy, Traefik, Caddy and Java config |
 | [SSH configuration](rules/ssh/README.md) | `KexAlgorithms` in OpenSSH's `sshd_config` and `ssh_config` |
 | [Dependencies](rules/deps/README.md) | Cryptography libraries in npm, PyPI, Go and Rust lockfiles |

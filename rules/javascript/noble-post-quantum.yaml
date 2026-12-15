@@ -1,0 +1,130 @@
+# @noble/post-quantum: post-quantum and hybrid algorithms in pure JavaScript. Names checked against version 0.8.0.
+# Each object (ml_kem768, ml_dsa65, ...) is imported from the subpath it lives in; the names do not overlap.
+module: ["@noble/post-quantum/ml-kem.js", "@noble/post-quantum/ml-kem", "@noble/post-quantum/ml-dsa.js", "@noble/post-quantum/ml-dsa", "@noble/post-quantum/slh-dsa.js", "@noble/post-quantum/slh-dsa", "@noble/post-quantum/falcon.js", "@noble/post-quantum/falcon", "@noble/post-quantum/hybrid.js", "@noble/post-quantum/hybrid"]
+rules:
+  - id: noble-ml-kem-512
+    functions: [ml_kem512.keygen, ml_kem512.encapsulate, ml_kem512.decapsulate]
+    category: key-exchange
+    algorithm: ML-KEM-512
+    status: observed-resistant
+  - id: noble-ml-kem-768
+    functions: [ml_kem768.keygen, ml_kem768.encapsulate, ml_kem768.decapsulate]
+    category: key-exchange
+    algorithm: ML-KEM-768
+    status: observed-resistant
+  - id: noble-ml-kem-1024
+    functions: [ml_kem1024.keygen, ml_kem1024.encapsulate, ml_kem1024.decapsulate]
+    category: key-exchange
+    algorithm: ML-KEM-1024
+    status: observed-resistant
+  - id: noble-ml-dsa-44
+    functions: [ml_dsa44.keygen, ml_dsa44.sign, ml_dsa44.verify]
+    category: signature
+    algorithm: ML-DSA-44
+    status: observed-resistant
+  - id: noble-ml-dsa-65
+    functions: [ml_dsa65.keygen, ml_dsa65.sign, ml_dsa65.verify]
+    category: signature
+    algorithm: ML-DSA-65
+    status: observed-resistant
+  - id: noble-ml-dsa-87
+    functions: [ml_dsa87.keygen, ml_dsa87.sign, ml_dsa87.verify]
+    category: signature
+    algorithm: ML-DSA-87
+    status: observed-resistant
+  - id: noble-slh-dsa-sha2-128f
+    functions: [slh_dsa_sha2_128f.keygen, slh_dsa_sha2_128f.sign, slh_dsa_sha2_128f.verify]
+    category: signature
+    algorithm: SLH-DSA-SHA2-128f
+    status: observed-resistant
+  - id: noble-slh-dsa-sha2-128s
+    functions: [slh_dsa_sha2_128s.keygen, slh_dsa_sha2_128s.sign, slh_dsa_sha2_128s.verify]
+    category: signature
+    algorithm: SLH-DSA-SHA2-128s
+    status: observed-resistant
+  - id: noble-slh-dsa-sha2-192f
+    functions: [slh_dsa_sha2_192f.keygen, slh_dsa_sha2_192f.sign, slh_dsa_sha2_192f.verify]
+    category: signature
+    algorithm: SLH-DSA-SHA2-192f
+    status: observed-resistant
+  - id: noble-slh-dsa-sha2-192s
+    functions: [slh_dsa_sha2_192s.keygen, slh_dsa_sha2_192s.sign, slh_dsa_sha2_192s.verify]
+    category: signature
+    algorithm: SLH-DSA-SHA2-192s
+    status: observed-resistant
+  - id: noble-slh-dsa-sha2-256f
+    functions: [slh_dsa_sha2_256f.keygen, slh_dsa_sha2_256f.sign, slh_dsa_sha2_256f.verify]
+    category: signature
+    algorithm: SLH-DSA-SHA2-256f
+    status: observed-resistant
+  - id: noble-slh-dsa-sha2-256s
+    functions: [slh_dsa_sha2_256s.keygen, slh_dsa_sha2_256s.sign, slh_dsa_sha2_256s.verify]
+    category: signature
+    algorithm: SLH-DSA-SHA2-256s
+    status: observed-resistant
+  - id: noble-slh-dsa-shake-128f
+    functions: [slh_dsa_shake_128f.keygen, slh_dsa_shake_128f.sign, slh_dsa_shake_128f.verify]
+    category: signature
+    algorithm: SLH-DSA-SHAKE-128f
+    status: observed-resistant
+  - id: noble-slh-dsa-shake-128s
+    functions: [slh_dsa_shake_128s.keygen, slh_dsa_shake_128s.sign, slh_dsa_shake_128s.verify]
+    category: signature
+    algorithm: SLH-DSA-SHAKE-128s
+    status: observed-resistant
+  - id: noble-slh-dsa-shake-192f
+    functions: [slh_dsa_shake_192f.keygen, slh_dsa_shake_192f.sign, slh_dsa_shake_192f.verify]
+    category: signature
+    algorithm: SLH-DSA-SHAKE-192f
+    status: observed-resistant
+  - id: noble-slh-dsa-shake-192s
+    functions: [slh_dsa_shake_192s.keygen, slh_dsa_shake_192s.sign, slh_dsa_shake_192s.verify]
+    category: signature
+    algorithm: SLH-DSA-SHAKE-192s
+    status: observed-resistant
+  - id: noble-slh-dsa-shake-256f
+    functions: [slh_dsa_shake_256f.keygen, slh_dsa_shake_256f.sign, slh_dsa_shake_256f.verify]
+    category: signature
+    algorithm: SLH-DSA-SHAKE-256f
+    status: observed-resistant
+  - id: noble-slh-dsa-shake-256s
+    functions: [slh_dsa_shake_256s.keygen, slh_dsa_shake_256s.sign, slh_dsa_shake_256s.verify]
+    category: signature
+    algorithm: SLH-DSA-SHAKE-256s
+    status: observed-resistant
+  - id: noble-falcon-512
+    functions: [falcon512.keygen, falcon512.sign, falcon512.verify, falcon512padded.keygen, falcon512padded.sign, falcon512padded.verify]
+    category: signature
+    algorithm: Falcon-512
+    status: observed-resistant
+    note: "Falcon, selected by NIST as FN-DSA (FIPS 206, not yet final)."
+  - id: noble-falcon-1024
+    functions: [falcon1024.keygen, falcon1024.sign, falcon1024.verify, falcon1024padded.keygen, falcon1024padded.sign, falcon1024padded.verify]
+    category: signature
+    algorithm: Falcon-1024
+    status: observed-resistant
+    note: "Falcon, selected by NIST as FN-DSA (FIPS 206, not yet final)."
+  - id: noble-x-wing
+    functions: [ml_kem768_x25519.keygen, ml_kem768_x25519.encapsulate, ml_kem768_x25519.decapsulate]
+    category: key-exchange
+    algorithm: X-Wing
+    status: observed-resistant
+    note: "Hybrid: stays secure if either the post-quantum or the classical part holds."
+  - id: noble-ml-kem-768-p-256
+    functions: [ml_kem768_p256.keygen, ml_kem768_p256.encapsulate, ml_kem768_p256.decapsulate, QSF_ml_kem768_p256.keygen, QSF_ml_kem768_p256.encapsulate, QSF_ml_kem768_p256.decapsulate]
+    category: key-exchange
+    algorithm: ML-KEM-768+P-256
+    status: observed-resistant
+    note: "Hybrid: stays secure if either the post-quantum or the classical part holds."
+  - id: noble-ml-kem-1024-p-384
+    functions: [ml_kem1024_p384.keygen, ml_kem1024_p384.encapsulate, ml_kem1024_p384.decapsulate, QSF_ml_kem1024_p384.keygen, QSF_ml_kem1024_p384.encapsulate, QSF_ml_kem1024_p384.decapsulate]
+    category: key-exchange
+    algorithm: ML-KEM-1024+P-384
+    status: observed-resistant
+    note: "Hybrid: stays secure if either the post-quantum or the classical part holds."
+  - id: noble-ml-kem-768-x25519
+    functions: [KitchenSink_ml_kem768_x25519.keygen, KitchenSink_ml_kem768_x25519.encapsulate, KitchenSink_ml_kem768_x25519.decapsulate]
+    category: key-exchange
+    algorithm: ML-KEM-768+X25519
+    status: observed-resistant
+    note: "Hybrid: stays secure if either the post-quantum or the classical part holds."

@@ -10,6 +10,7 @@ Files: `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`. The code is
 | WebCrypto (`crypto.subtle`), built into browsers and Node.js | `node-crypto.yaml` | Every `crypto.subtle` method, with the algorithm read from the `{ name: ... }` argument. |
 | `@peculiar/webcrypto`, a WebCrypto implementation for Node.js | `webcrypto-polyfills.yaml` | `new Crypto()` is treated like the built-in WebCrypto. |
 | `jsonwebtoken`, login tokens (JWT) | `jsonwebtoken.yaml` | `sign` and `verify`, with the algorithm read from the options (`{ algorithm: 'RS256' }` for `sign`, `{ algorithms: [...] }` for `verify`). |
+| `@noble/post-quantum`, post-quantum algorithms in JavaScript | `noble-post-quantum.yaml` | `keygen`, `encapsulate`, `decapsulate`, `sign` and `verify` on ML-KEM, ML-DSA, SLH-DSA, Falcon and the hybrid KEMs (`ml_kem768_x25519`, X-Wing). |
 | `jws`, signed tokens | `jws.yaml` | `sign`, `createSign`, `verify` and `createVerify`, with the algorithm read from the header or options (`{ header: { alg: 'RS256' } }`). |
 
 Every cipher, hash and key type name is checked against Node.js itself, and the token algorithm names against the JWT standards RFC 7518 and RFC 8037, in `test/rules-vs-node.test.ts`.
