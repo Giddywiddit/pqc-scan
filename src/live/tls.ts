@@ -58,7 +58,9 @@ export function canOfferHybrid(): boolean {
   }
 }
 
-interface Handshake { group: string; protocol: string; key?: import('node:crypto').KeyObject }
+// `type` is what Node.js says of the key exchange: ECDH (a named group), DH (finite-field DHE, unnamed), or nothing,
+// when TLS 1.2 sends the session key encrypted with the certificate's RSA key (no ephemeral key at all).
+interface Handshake { group: string; type?: string; size?: number; protocol: string; key?: import('node:crypto').KeyObject }
 
 /** A plain connection that has been switched to TLS-ready with STARTTLS (or the protocol's equivalent). */
 function plainThenStartTls(endpoint: Endpoint, timeoutMs: number): Promise<import('node:net').Socket> {
@@ -73,7 +75,8 @@ function plainThenStartTls(endpoint: Endpoint, timeoutMs: number): Promise<impor
         resolve(plain);
       }, (error: unknown) => {
         plain.destroy();
-        reject(error);
+        // Marked, so the report says the switch to TLS failed rather than the TLS handshake.
+        reject(Object.assign(error instanceof Error ? error : new Error(String(error)), { starttls: true }));
       });
     });
   });
@@ -86,8 +89,8 @@ async function handshake(endpoint: Endpoint, groups: string, timeoutMs: number):
     const socket = tls.connect({ ...(plain ? { socket: plain } : { host: endpoint.host, port: endpoint.port }), servername: isIP(endpoint.host) ? undefined : endpoint.host, ecdhCurve: groups, rejectUnauthorized: false, minVersion: 'TLSv1.2' });
     socket.setTimeout(timeoutMs, () => socket.destroy(new Error(`no answer within ${timeoutMs / 1000} s`)));
     socket.once('secureConnect', () => {
-      const info = socket.getEphemeralKeyInfo() as { name?: string };
-      resolve({ group: info.name ?? '', protocol: socket.getProtocol() ?? '', key: socket.getPeerX509Certificate()?.publicKey });
+      const info = socket.getEphemeralKeyInfo() as { name?: string; type?: string; size?: number };
+      resolve({ group: info.name ?? '', type: info.type, size: info.size, protocol: socket.getProtocol() ?? '', key: socket.getPeerX509Certificate()?.publicKey });
       socket.end();
     });
     socket.on('error', (error) => {
@@ -125,6 +128,9 @@ export async function probeTls(endpoint: Endpoint, rules: ModuleRules[], timeout
   try {
     offered = await handshake(endpoint, HYBRID_OFFER, timeoutMs);
   } catch (error) {
+    if ((error as { starttls?: boolean }).starttls) {
+      return [finding(name, 1, 'tls-handshake-failed', 'key-exchange', null, 'unresolved', `Could not switch to TLS over ${endpoint.starttls!.toUpperCase()}: ${reason(error)}. Check the host and port, and that the server offers TLS.`)];
+    }
     const how = endpoint.starttls ? `, after asking it to switch to TLS over ${endpoint.starttls.toUpperCase()}` : '';
     return [finding(name, 1, 'tls-handshake-failed', 'key-exchange', null, 'unresolved', `Could not complete a TLS handshake${how} (${reason(error)}). Check the host and port, and that it speaks TLS 1.2 or later.`)];
   }
@@ -142,7 +148,12 @@ export async function probeTls(endpoint: Endpoint, rules: ModuleRules[], timeout
   }
   const findings: Finding[] = [];
   const rule = table.get(offered.group.toLowerCase());
-  if (!rule) {
+  if (!offered.group && offered.protocol !== 'TLSv1.3' && offered.type !== 'ECDH') {
+    // TLS 1.2 without a named group: finite-field DHE, or RSA key transport, where there is no key exchange at all.
+    findings.push(offered.type === 'DH'
+      ? finding(name, 1, 'tls-dhe', 'key-exchange', 'DH', 'vulnerable', `Negotiated finite-field Diffie-Hellman (DHE${offered.size ? `, ${offered.size}-bit` : ''}) over ${offered.protocol}, although this client offered X25519MLKEM768 first. The server only spoke TLS 1.2, which has no hybrid key exchange. A quantum computer could work out the session key, so recorded traffic could be decrypted later.`)
+      : finding(name, 1, 'tls-rsa-key-transport', 'key-exchange', 'RSA', 'vulnerable', `Negotiated RSA key transport over ${offered.protocol}: the session key is sent encrypted with the certificate's RSA key, with no forward secrecy. Anyone who later gets that key, by a quantum computer or a leak, can decrypt every recorded session. Turn on ECDHE and TLS 1.3, then hybrid key exchange.`));
+  } else if (!rule) {
     findings.push(finding(name, 1, 'tls-handshake-group', 'key-exchange', null, 'unresolved', `Negotiated the key-exchange group "${offered.group}" over ${offered.protocol}, which pqc-scan does not know. Check it by hand.`));
   } else if (rule.status === 'observed-resistant') {
     findings.push(finding(name, 1, rule.id, 'key-exchange', rule.algorithm ?? null, 'observed-resistant', `Negotiated over ${offered.protocol} by this client, which offered hybrid first. ${rule.note ?? ''}${identified}`.trim()));

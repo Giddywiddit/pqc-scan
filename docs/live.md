@@ -6,7 +6,7 @@ Code says what a program asks for; a running server decides what is negotiated. 
 npx pqc-scan . --tls example.com --tls internal.example:8443
 ```
 
-`--tls` connects to each server twice. The first handshake offers hybrid post-quantum key exchange (X25519MLKEM768) first, as current browsers do, and reports what the server chose. If it chose hybrid, a second handshake offers only classical groups, to see whether clients without hybrid support still get in. It also reports the certificate's key. Each finding names the server as `tls://host:port`. It needs a Node.js built with OpenSSL 3.5 or later. SARIF leaves these findings out, since code scanning alerts must point at a file.
+`--tls` connects to each server twice. The first handshake offers hybrid post-quantum key exchange (X25519MLKEM768) first, as current browsers do, and reports what the server chose. If it chose hybrid, a second handshake offers only classical groups, to see whether clients without hybrid support still get in. A TLS 1.2 server that answers with RSA key transport (no forward secrecy) or finite-field DHE is reported as vulnerable. It also reports the certificate's key. Each finding names the server as `tls://host:port`. It needs a Node.js built with OpenSSL 3.5 or later. SARIF leaves these findings out, since code scanning alerts must point at a file.
 
 Servers that start in plain text and switch to TLS are checked the same way, after asking them to switch: `smtp://` (port 587 by default), `imap://` (143), `pop3://` (110), `ftp://` (21), `postgres://` (5432), `ldap://` (389) and `xmpp://` (5222). `smtps://`, `imaps://`, `pop3s://`, `ldaps://` and `ftps://` are TLS from the first byte. MySQL's switch to TLS is not supported.
 
@@ -22,6 +22,8 @@ VULNERABLE  tls://example.com:443                    ECDSA-P-256
 ```
 
 Configuration is read like source: the TLS key-exchange groups set for nginx, Apache, HAProxy, OpenSSL, Kubernetes ingress-nginx, Envoy, Traefik, Caddy and Java ([details](../rules/tls/README.md)), following nginx and Apache includes, and the SSH key exchange in `sshd_config` and `ssh_config` ([details](../rules/ssh/README.md)).
+
+Every certificate in use today has a classical key, so `--tls` always reports one and exits with 1. To use it in CI, accept today's findings once with `--write-baseline`, then run with `--baseline`: the check fails only when a server's answer changes.
 
 What this still does not see: TLS terminated somewhere `--tls` cannot reach, cloud load balancers configured by named policy, and settings outside the files read.
 
