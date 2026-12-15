@@ -4,7 +4,7 @@ pqc-scan reads the key-exchange groups that server and runtime configuration set
 
 | Software | Where | Setting read |
 |---|---|---|
-| nginx | `*.conf`, and any file in `sites-available/`, `sites-enabled/`, `conf.d/` or `snippets/` | `ssl_ecdh_curve`, and `Groups` or `Curves` in `ssl_conf_command`, `proxy_ssl_conf_command`, `grpc_ssl_conf_command` and `uwsgi_ssl_conf_command` |
+| nginx | `*.conf`, templates (`*.template`, `*.tmpl`, `*.tpl`, `*.j2`, `*.jinja`, `*.erb`), and any file in `sites-available/`, `sites-enabled/`, `conf.d/` or `snippets/` | `ssl_ecdh_curve`, and `Groups` or `Curves` in `ssl_conf_command`, `proxy_ssl_conf_command`, `grpc_ssl_conf_command` and `uwsgi_ssl_conf_command` |
 | Apache httpd | `*.conf`, and the same folders | `Groups` or `Curves` in `SSLOpenSSLConfCmd` |
 | HAProxy | `*.cfg`, `*.conf` | `ssl-default-bind-curves`, `ssl-default-server-curves`, and `curves` on a `bind` or `server` line |
 | OpenSSL | `openssl.cnf` and other `*.cnf` | `Groups` and `Curves` |
@@ -28,12 +28,13 @@ Every group in the list is reported, from `groups.yaml`:
 
 A classical group listed after a post-quantum one is a fallback for clients that do not support post-quantum key exchange. It is reported as review, not vulnerable: keep it while old clients need it, and remove it to require post-quantum key exchange.
 
-`curves` is also an ordinary word, so a Caddy `curves` line or a `curves` list in YAML or JSON is read only when it names at least one known group.
+`curves` and `groups` are also ordinary words, so a Caddy `curves` line, a `groups =` line outside an OpenSSL `.cnf` file, or a `curves` list in YAML, JSON or TOML is read only when every name in it is a known group, and a `curves` list in a data file only when the file mentions TLS. A value filled in from a template or variable (`{{ curves }}`, `${CURVES}`, `<%= @groups %>`) is reported once, as unresolved.
+
+An nginx, Apache or HAProxy TLS server (`ssl_certificate`, `listen ... ssl`, `SSLEngine on`, `bind ... ssl`) with no groups set in any scanned file, nor in an OpenSSL `.cnf`, is reported as unresolved where it is defined: it uses the library's defaults, which are post-quantum only from OpenSSL 3.5.
 
 ## Limits
 
 - **What a file sets is not what a server negotiates.** Another file, a default or the library version can change it. Use `--tls` to check a running server.
-- **No groups setting** means the library default, which depends on the TLS library and its version; it is not reported.
 - An include outside the scanned folder, or one matched by a wildcard in a folder name, is not followed.
 - Cloud load balancers (AWS, Google Cloud, Azure) set TLS by named policy, not by group list, so their settings are not read.
 - OpenSSL's `[group_list]` tuple syntax is read as one flat list.

@@ -34,10 +34,51 @@ describe('config formats without comments', () => {
   });
 
   it('reads a one-line JSON list, and ignores a `curves` list with no TLS group in it', () => {
-    expect(groups('caddy.json', '{"curves":["x25519"]}')).toEqual(['1 X25519 vulnerable']);
+    expect(groups('caddy.json', '{"tls_connection_policies":[{"curves":["x25519"]}]}')).toEqual(['1 X25519 vulnerable']);
     expect(groups('min.json', '{"a":{"ecdh_curves":["P-256"]},"b":{"curvePreferences":["X25519MLKEM768"]}}')).toEqual(['1 ECDH-P-256 vulnerable', '1 X25519MLKEM768 observed-resistant']);
     expect(groups('chart.json', '{"curves": ["linear", "smooth"]}')).toEqual([]);
     expect(groups('notes.conf', 'curves are drawn smoothly')).toEqual([]);
+  });
+
+  it('does not take a list of elliptic curves or user groups outside TLS settings for TLS groups', () => {
+    // Curve lists in data files that are not about TLS: a wallet's settings, CycloneDX's own algorithm registry.
+    expect(groups('wallet.json', '{"supported":{"curves":["P-256","secp256k1"]}}')).toEqual([]);
+    expect(groups('defs.json', '{\n  "curves": [\n    "x25519",\n    "brainpoolP160r1"\n  ]\n}')).toEqual([]);
+    // `groups =` is an OpenSSL setting only when it names TLS groups, except in an OpenSSL .cnf file.
+    expect(groups('app.toml', '[access]\ngroups = admin,editors')).toEqual([]);
+    expect(groups('sssd.conf', '[sssd]\ngroups = wheel')).toEqual([]);
+    expect(groups('openssl.conf', 'Groups = X25519MLKEM768:X25519')).toEqual(['1 X25519MLKEM768 observed-resistant', '1 X25519 needs-review']);
+    expect(groups('openssl.cnf', 'Groups = X25519MLKEM768:brainpoolP160r1')).toEqual(['1 X25519MLKEM768 observed-resistant', '1 - unresolved']);
+  });
+
+  it('reads templates, and reports groups filled in from a variable once, as unresolved', () => {
+    expect(['templates/default.conf.template', 'nginx.tmpl', 'roles/web/templates/site.conf.j2', 'chart/templates/_tls.tpl', 'site.conf.erb'].map((name) => adapterFor(name)?.id)).toEqual(['tls', 'tls', 'tls', 'tls', 'tls']);
+    expect(groups('site.conf.j2', 'ssl_ecdh_curve {{ nginx_curves }};')).toEqual(['1 - unresolved']);
+    expect(groups('default.conf.template', 'ssl_ecdh_curve ${NGINX_CURVES};')).toEqual(['1 - unresolved']);
+    expect(groups('site.erb', 'SSLOpenSSLConfCmd Groups <%= @groups %>')).toEqual(['1 - unresolved']);
+    expect(groups('app.toml', 'groups = ${ADMINS}')).toEqual([]);
+    expect(groups('nginx.tmpl', 'ssl_ecdh_curve X25519MLKEM768:X25519;')).toEqual(['1 X25519MLKEM768 observed-resistant', '1 X25519 needs-review']);
+  });
+});
+
+describe('TLS servers on default groups', () => {
+  const findings = (files: Record<string, string>) => scan(tree(files), loadRules()).map((item) => `${item.file}:${item.line} ${item.ruleId} ${item.status}`);
+
+  it('reports an nginx, Apache or HAProxy TLS server that sets no groups, where it is defined', () => {
+    expect(findings({
+      'nginx/site.conf': 'server {\n  listen 443 ssl;\n  ssl_certificate /etc/ssl/site.pem;\n}\n',
+      'apache/ssl.conf': '<VirtualHost *:443>\n  SSLEngine on\n</VirtualHost>\n',
+      'haproxy.cfg': 'frontend web\n  bind :443 ssl crt /etc/ssl/site.pem\n',
+      'plain.conf': 'server {\n  listen 80;\n}\n',
+    })).toEqual(['apache/ssl.conf:2 tls-server-default-groups unresolved', 'haproxy.cfg:2 tls-server-default-groups unresolved', 'nginx/site.conf:2 tls-server-default-groups unresolved']);
+  });
+
+  it('does not report one whose groups are set in another scanned file, or by an OpenSSL config', () => {
+    expect(findings({
+      'nginx/nginx.conf': 'http {\n  ssl_ecdh_curve X25519MLKEM768:X25519;\n  include sites/*.conf;\n}\n',
+      'nginx/sites/a.conf': 'server {\n  listen 443 ssl;\n}\n',
+    })).toEqual(['nginx/nginx.conf:2 tls-x25519mlkem768 observed-resistant', 'nginx/nginx.conf:2 tls-x25519 needs-review']);
+    expect(findings({ 'site.conf': 'server {\n  listen 443 ssl;\n}\n', 'openssl.cnf': 'Groups = X25519MLKEM768\n' })).toEqual(['openssl.cnf:1 tls-x25519mlkem768 observed-resistant']);
   });
 
   it('reads jdk.tls.namedGroups in shell scripts and .env files', () => {

@@ -73,6 +73,7 @@ export function finishScan(root: string | undefined, files: PlannedFile[], findi
   const scanned: ScannedFile[] = files.map((file, index) => ({ ...file, findings: findings[index], text: '' }));
   if (root) addWrapperFindings(scanned);
   addCallsToWrappers(scanned, rules, prefetched);
+  for (const adapter of new Set(scanned.map((item) => item.adapter))) adapter.finish?.(scanned.filter((item) => item.adapter === adapter && !isTooLarge(item.findings)), root);
   // The wrapper marks are only for the step above; they are not part of a finding as reported.
   const context = scopeContext(root);
   const scopes = new Map(scanned.map((item) => [item.name, scopeOf(item.name, context)] as const));

@@ -36,6 +36,12 @@ export interface LanguageAdapter {
    * parameters (marked by `scanSource` with `wrapper`) is followed to where it is called.
    */
   callSites?(text: string): CallSite[];
+  /**
+   * Optional: a last look at all of this adapter's files once each has been scanned, for findings that depend on the
+   * other files (a TLS server whose groups are set in another config file). It may change each file's `findings`.
+   * `root` is the scanned folder, or undefined when a single file is scanned.
+   */
+  finish?(files: { name: string; path: string; findings: Finding[] }[], root: string | undefined): void;
   /** Optional. Together these enable the cross-file wrapper report for this language. */
   localImports?(text: string, file: string): ImportRef[];
   resolveImport?(from: string, specifier: string, known: ReadonlySet<string>): string | undefined;
