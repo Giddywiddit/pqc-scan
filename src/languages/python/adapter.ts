@@ -18,8 +18,10 @@ function imports(root: Node): Map<string, Binding> {
   const walk = (node: Node): void => {
     if (node.type === 'import_statement') {
       for (const item of node.namedChildren) {
-        const path = item.type === 'aliased_import' ? item.childForFieldName('name')?.text ?? '' : dotted(item);
-        const alias = item.type === 'aliased_import' ? item.childForFieldName('alias')?.text : path.split('.')[0];
+        // `import a.b as c` binds c to a.b; `import a.b` binds only a, so `a.b.f()` is read from a.
+        const aliased = item.type === 'aliased_import';
+        const path = aliased ? item.childForFieldName('name')?.text ?? '' : dotted(item).split('.')[0];
+        const alias = aliased ? item.childForFieldName('alias')?.text : path;
         if (path && alias) result.set(alias, { path });
       }
     } else if (node.type === 'import_from_statement') {

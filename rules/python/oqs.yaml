@@ -1,0 +1,67 @@
+# liboqs-python: the same algorithm names as liboqs (see rules/c/liboqs.yaml). Algorithms not listed are unresolved.
+module: [oqs]
+rules:
+  - id: python-oqs-kem
+    functions: [oqs.KeyEncapsulation]
+    category: key-exchange
+    algorithmFrom: { arg: 0 }
+    values: &oqs
+      "ml-kem-512": { algorithm: ML-KEM-512, status: observed-resistant }
+      "ml-kem-768": { algorithm: ML-KEM-768, status: observed-resistant }
+      "ml-kem-1024": { algorithm: ML-KEM-1024, status: observed-resistant }
+      "ml-dsa-44": { algorithm: ML-DSA-44, status: observed-resistant }
+      "ml-dsa-44-extmu": { algorithm: ML-DSA-44, status: observed-resistant }
+      "ml-dsa-65": { algorithm: ML-DSA-65, status: observed-resistant }
+      "ml-dsa-65-extmu": { algorithm: ML-DSA-65, status: observed-resistant }
+      "ml-dsa-87": { algorithm: ML-DSA-87, status: observed-resistant }
+      "ml-dsa-87-extmu": { algorithm: ML-DSA-87, status: observed-resistant }
+      "slh_dsa_pure_sha2_128s": { algorithm: SLH-DSA-SHA2-128s, status: observed-resistant }
+      "slh_dsa_pure_sha2_128f": { algorithm: SLH-DSA-SHA2-128f, status: observed-resistant }
+      "slh_dsa_pure_sha2_192s": { algorithm: SLH-DSA-SHA2-192s, status: observed-resistant }
+      "slh_dsa_pure_sha2_192f": { algorithm: SLH-DSA-SHA2-192f, status: observed-resistant }
+      "slh_dsa_pure_sha2_256s": { algorithm: SLH-DSA-SHA2-256s, status: observed-resistant }
+      "slh_dsa_pure_sha2_256f": { algorithm: SLH-DSA-SHA2-256f, status: observed-resistant }
+      "slh_dsa_pure_shake_128s": { algorithm: SLH-DSA-SHAKE-128s, status: observed-resistant }
+      "slh_dsa_pure_shake_128f": { algorithm: SLH-DSA-SHAKE-128f, status: observed-resistant }
+      "slh_dsa_pure_shake_192s": { algorithm: SLH-DSA-SHAKE-192s, status: observed-resistant }
+      "slh_dsa_pure_shake_192f": { algorithm: SLH-DSA-SHAKE-192f, status: observed-resistant }
+      "slh_dsa_pure_shake_256s": { algorithm: SLH-DSA-SHAKE-256s, status: observed-resistant }
+      "slh_dsa_pure_shake_256f": { algorithm: SLH-DSA-SHAKE-256f, status: observed-resistant }
+      "falcon-512": { algorithm: Falcon-512, status: observed-resistant, note: "Falcon, selected by NIST as FN-DSA (FIPS 206, not yet final)." }
+      "falcon-padded-512": { algorithm: Falcon-512, status: observed-resistant, note: "Falcon, selected by NIST as FN-DSA (FIPS 206, not yet final)." }
+      "falcon-1024": { algorithm: Falcon-1024, status: observed-resistant, note: "Falcon, selected by NIST as FN-DSA (FIPS 206, not yet final)." }
+      "falcon-padded-1024": { algorithm: Falcon-1024, status: observed-resistant, note: "Falcon, selected by NIST as FN-DSA (FIPS 206, not yet final)." }
+      "hqc-1": { algorithm: HQC-1, status: observed-resistant, note: "HQC, selected by NIST in 2025 as a second KEM standard (not yet final)." }
+      "hqc-3": { algorithm: HQC-3, status: observed-resistant, note: "HQC, selected by NIST in 2025 as a second KEM standard (not yet final)." }
+      "hqc-5": { algorithm: HQC-5, status: observed-resistant, note: "HQC, selected by NIST in 2025 as a second KEM standard (not yet final)." }
+      "kyber512": { algorithm: Kyber, status: needs-review, note: "Pre-standard Kyber. It is believed to resist quantum computers, but the standard is ML-KEM (FIPS 203); switch to it." }
+      "kyber768": { algorithm: Kyber, status: needs-review, note: "Pre-standard Kyber. It is believed to resist quantum computers, but the standard is ML-KEM (FIPS 203); switch to it." }
+      "kyber1024": { algorithm: Kyber, status: needs-review, note: "Pre-standard Kyber. It is believed to resist quantum computers, but the standard is ML-KEM (FIPS 203); switch to it." }
+      "sntrup761": { algorithm: sntrup761, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-348864": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-348864f": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-460896": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-460896f": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-6688128": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-6688128f": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-6960119": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-6960119f": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-8192128": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "classic-mceliece-8192128f": { algorithm: Classic-McEliece, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "frodokem-640-aes": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "frodokem-640-shake": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "frodokem-976-aes": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "frodokem-976-shake": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "frodokem-1344-aes": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "frodokem-1344-shake": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "efrodokem-640-aes": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "efrodokem-640-shake": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "efrodokem-976-aes": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "efrodokem-976-shake": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "efrodokem-1344-aes": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+      "efrodokem-1344-shake": { algorithm: FrodoKEM, status: observed-resistant, note: "Believed to resist quantum computers, but not a NIST standard. Check it is what your policy allows." }
+  - id: python-oqs-sig
+    functions: [oqs.Signature]
+    category: signature
+    algorithmFrom: { arg: 0 }
+    values: *oqs

@@ -15,9 +15,10 @@ Files: `.c`. The code is read with the official tree-sitter C grammar (`tree-sit
 | PSA Crypto API (Mbed TLS 3.6 and 4, TF-PSA-Crypto, Trusted Firmware-M) | `psa-crypto.yaml` | `psa_...` calls, with the algorithm read from macros such as `PSA_ALG_SHA_256` or `PSA_ALG_ECDSA(PSA_ALG_SHA_256)`, and key types from `psa_set_key_type`. |
 | wolfSSL | `wolfssl.yaml` | `wc_...` functions, including ML-KEM, ML-DSA, SLH-DSA, LMS and XMSS, and `wolfSSL_...` TLS setup, including key shares such as the hybrid group `X25519MLKEM768`. |
 | Botan's C interface (`botan/ffi.h`) | `botan.yaml` | `botan_...` hashing, MAC, cipher and key functions, with the algorithm read from strings (`botan_privkey_create(&key, "ML-KEM", "ML-KEM-768", rng)`). Botan's C++ interface is on the [C++ page](../cpp/README.md). |
+| liboqs (Open Quantum Safe) | `liboqs.yaml` | `OQS_KEM_new` and `OQS_SIG_new`, with the algorithm read from the name or `OQS_*_alg_*` constant (ML-KEM, ML-DSA, SLH-DSA, Falcon, HQC, and pre-standard Kyber as review), and the direct ML-KEM and ML-DSA functions. |
 | GnuTLS | `gnutls.yaml` | `gnutls_...` hashing, HMAC, ciphers, key generation and signing, with the algorithm read from `GNUTLS_*` constants, including the ML-KEM and ML-DSA key types. |
 
-Every function and constant name in these rule files was checked against the library's header files when the rules were written: OpenSSL and libsodium from their current source, Mbed TLS 3.6, TF-PSA-Crypto, wolfSSL from its November 2026 source, GnuTLS 3.8.14 and Botan 3.14.
+Every function and constant name in these rule files was checked against the library's header files when the rules were written: OpenSSL and libsodium from their current source, Mbed TLS 3.6, TF-PSA-Crypto, wolfSSL from its November 2026 source, GnuTLS 3.8.14, Botan 3.14 and liboqs from its December 2026 source.
 
 ## How the preprocessor is handled
 

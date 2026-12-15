@@ -1,12 +1,12 @@
 module: [nacl.public, nacl.signing]
 rules:
   - id: python-pynacl-x25519
-    functions: [nacl.public.PrivateKey.generate, nacl.public.PrivateKey.from_private_bytes]
+    functions: [nacl.public.PrivateKey.generate, nacl.public.PrivateKey.from_private_bytes, nacl.public.PrivateKey, nacl.public.PublicKey, nacl.public.Box, nacl.public.SealedBox]
     category: key-exchange
     algorithm: X25519
     status: vulnerable
   - id: python-pynacl-ed25519
-    functions: [nacl.signing.SigningKey.generate, nacl.signing.SigningKey.from_seed]
+    functions: [nacl.signing.SigningKey.generate, nacl.signing.SigningKey.from_seed, nacl.signing.SigningKey, nacl.signing.VerifyKey]
     category: signature
     algorithm: Ed25519
     status: vulnerable
