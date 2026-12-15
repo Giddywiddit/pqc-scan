@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createServer, type Server, type TlsOptions } from 'node:tls';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +63,27 @@ describe('probeTls', () => {
     expect(findings[0].note).toContain('only spoke TLS 1.2');
   });
 
+  it('a TLS 1.2 server with RSA key transport (no forward secrecy) or finite-field DHE', async () => {
+    const rsa = await server({ ...cert('rsa'), maxVersion: 'TLSv1.2', ciphers: 'AES128-GCM-SHA256' });
+    expect(await summary(rsa)).toEqual(['tls-rsa-key-transport RSA vulnerable', 'tls-certificate-key RSA vulnerable']);
+    const dhe = await server({ ...cert('rsa'), maxVersion: 'TLSv1.2', ciphers: 'DHE-RSA-AES128-GCM-SHA256', dhparam: 'auto' });
+    const findings = await probeTls({ host: '127.0.0.1', port: dhe }, rules, 5000);
+    expect(`${findings[0].ruleId} ${findings[0].algorithm} ${findings[0].status}`).toBe('tls-dhe DH vulnerable');
+    expect(findings[0].note).toMatch(/DHE, \d+-bit/);
+  });
+
+  it('says when the switch to TLS failed, rather than the handshake', async () => {
+    const listening = (await import('node:net')).createServer((socket) => {
+      socket.write('220 ftp\r\n');
+      socket.once('data', () => socket.end('530 Please login with USER and PASS.\r\n'));
+    });
+    await new Promise<void>((resolve) => listening.listen(0, '127.0.0.1', resolve));
+    const port = (listening.address() as AddressInfo).port;
+    const [only] = await probeTls({ host: '127.0.0.1', port, starttls: 'ftp' }, rules, 5000);
+    listening.close();
+    expect(only.note).toBe('Could not switch to TLS over FTP: the FTP server does not offer TLS (AUTH TLS was answered "530 Please login with USER and PASS."). Check the host and port, and that the server offers TLS.');
+  });
+
   it('reports a server it cannot reach, rather than skipping it', async () => {
     const port = await server({ ...cert('ec') });
     servers.pop()!.close();
@@ -117,6 +140,15 @@ describe('--tls on the command line', () => {
     const report = JSON.parse((await cli('test/fixtures/tls', '--json', '--tls', `127.0.0.1:${port}`)).stdout);
     expect(report.findings.some((item: { file: string }) => item.file === 'nginx.conf')).toBe(true);
     expect(report.findings.some((item: { file: string }) => item.file.startsWith('tls://'))).toBe(true);
+  });
+
+  it('accepts today\'s classical certificate with a baseline, and still fails on a server it does not list', { timeout: 60_000 }, async () => {
+    const port = await server({ ...cert('ec'), ecdhCurve: 'X25519MLKEM768' });
+    const baseline = join(mkdtempSync(join(tmpdir(), 'pqc-baseline-')), 'baseline.json');
+    expect((await cli('--quiet', '--tls', `127.0.0.1:${port}`, '--write-baseline', baseline)).status).toBe(1);
+    expect((await cli('--quiet', '--tls', `127.0.0.1:${port}`, '--baseline', baseline)).status).toBe(0);
+    const classical = await server({ ...cert('ec'), ecdhCurve: 'X25519' });
+    expect((await cli('--quiet', '--tls', `127.0.0.1:${classical}`, '--baseline', baseline)).status).toBe(1);
   });
 
   it('needs a path or a server, and a value for --tls', { timeout: 60_000 }, async () => {
